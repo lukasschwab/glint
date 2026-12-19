@@ -2,8 +2,11 @@
 package main
 
 import (
+	"encoding/base64"
 	"go/ast"
 	"go/token"
+	"os"
+	"path/filepath"
 
 	"github.com/lukasschwab/glint"
 	"golang.org/x/tools/go/analysis"
@@ -20,11 +23,31 @@ var analyzer = &analysis.Analyzer{
 	Doc:       "reports each diagnostic root and exports a dependency fact",
 	FactTypes: []analysis.Fact{new(packageFact)},
 	Run: func(pass *analysis.Pass) (any, error) {
+		if trace := os.Getenv("CACHEPROBE_TRACE"); trace != "" {
+			// Test-only execution marker. It is not an analyzer input and
+			// does not affect exported facts or reported diagnostics.
+			filename := base64.RawURLEncoding.EncodeToString([]byte(pass.Pkg.Path()))
+			if err := os.WriteFile(filepath.Join(trace, filename), nil, 0o600); err != nil {
+				return nil, err
+			}
+		}
 		pass.ExportPackageFact(&packageFact{Seen: true})
 		if len(pass.Files) > 0 {
 			diagnostic := analysis.Diagnostic{
 				Pos:     pass.Files[0].Pos(),
 				Message: "cache probe for " + pass.Pkg.Path(),
+			}
+			for _, imported := range pass.Pkg.Imports() {
+				var fact packageFact
+				if !pass.ImportPackageFact(imported, &fact) || !fact.Seen {
+					continue
+				}
+				if value := imported.Scope().Lookup("Value"); value != nil {
+					diagnostic.Related = append(diagnostic.Related, analysis.RelatedInformation{
+						Pos:     value.Pos(),
+						Message: "dependency fact from " + imported.Path(),
+					})
+				}
 			}
 			ast.Inspect(pass.Files[0], func(node ast.Node) bool {
 				literal, ok := node.(*ast.BasicLit)

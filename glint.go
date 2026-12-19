@@ -2,7 +2,6 @@ package glint
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,8 +17,6 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/unitchecker"
 )
-
-const unitcheckerInnerEnv = "GLINT_UNITCHECKER_INNER"
 
 var cacheScope string
 
@@ -38,18 +35,12 @@ func Main(analyzers ...*analysis.Analyzer) {
 		log.Fatal(err)
 	}
 
-	// This no-op flag is included in Go's vet action key. It keeps a package's
-	// dependency-only (VetxOnly) result from satisfying a later invocation in
-	// which that package is an explicit diagnostic root.
+	// This no-op flag can add context omitted from older Go vet action keys.
 	flag.StringVar(&cacheScope, "glint.scope", "", "internal cache scope")
 
-	if os.Getenv(unitcheckerInnerEnv) == "1" || isUnitcheckerProtocolInvocation(os.Args[1:]) {
+	if hasConfigArgument(os.Args[1:]) || isUnitcheckerProtocolInvocation(os.Args[1:]) {
 		unitchecker.Main(analyzers...)
 		return
-	}
-
-	if index, configFile, ok := findConfigArgument(os.Args[1:]); ok {
-		os.Exit(runUnitcheckerWrapper(index, configFile))
 	}
 
 	os.Exit(runUserCommand(os.Args[1:]))
@@ -70,13 +61,13 @@ func isUnitcheckerProtocolInvocation(args []string) bool {
 	return false
 }
 
-func findConfigArgument(args []string) (int, string, bool) {
-	for index, arg := range args {
+func hasConfigArgument(args []string) bool {
+	for _, arg := range args {
 		if strings.HasSuffix(arg, ".cfg") {
-			return index, arg, true
+			return true
 		}
 	}
-	return 0, "", false
+	return false
 }
 
 type userOptions struct {
@@ -145,8 +136,8 @@ func parseUserOptions(args []string) (userOptions, error) {
 				return options, fmt.Errorf("-test=false is not supported by the go vet backend")
 			}
 		case arg == "-trimpath" || strings.HasPrefix(arg, "-trimpath="):
-			// Glint always enables trimpath so action keys can be shared safely
-			// between worktrees. Cached paths are normalized separately.
+			// Vet exports contain absolute positions, so Glint always
+			// disables trimpath for analyzed packages (see cache.go).
 		case arg == "-h" || arg == "-help" || arg == "--help":
 			options.showUsage = true
 		default:
@@ -179,26 +170,18 @@ func runUserCommand(args []string) int {
 		executable = evaluated
 	}
 
-	workingDirectoryIdentity, err := cacheWorkingDirectoryIdentity()
+	scope, err := vetCacheScope(options)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "glint: identify working directory for cache: %v\n", err)
+		fmt.Fprintf(os.Stderr, "glint: determine vet cache scope: %v\n", err)
 		return 1
 	}
-	scopeArguments := append(append([]string(nil), options.args...), "glint-working-directory="+workingDirectoryIdentity)
-	if options.fix && !options.diff {
-		workingDirectory, err := os.Getwd()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "glint: locate working directory for fixes: %v\n", err)
-			return 1
-		}
-		scopeArguments = append(scopeArguments, "glint-fix-directory="+workingDirectory)
-	}
-	scope := invocationScope(scopeArguments)
 	goArgs := []string{
 		"vet",
-		"-trimpath",
+		"-trimpath=false",
 		"-vettool=" + executable,
-		"-glint.scope=" + scope,
+	}
+	if scope != "" {
+		goArgs = append(goArgs, "-glint.scope="+scope)
 	}
 	structuredOutput := !options.fix && !options.diff
 	if structuredOutput {
@@ -219,21 +202,8 @@ func runUserCommand(args []string) int {
 	}
 
 	output := stdout.Bytes()
-	if len(output) > 0 && structuredOutput {
-		output, err = rebaseCachedOutput(output)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "glint: rebase cached diagnostics: %v\n", err)
-			return 1
-		}
-	}
-
 	if !structuredOutput {
 		if len(output) > 0 {
-			output, err = rebaseCachedText(output)
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "glint: rebase cached fix output: %v\n", err)
-				return 1
-			}
 			_, _ = os.Stdout.Write(output)
 		}
 	} else if options.json {
@@ -272,15 +242,6 @@ func runUserCommand(args []string) int {
 		return 1
 	}
 	return 0
-}
-
-func invocationScope(args []string) string {
-	hash := sha256.New()
-	for _, arg := range args {
-		_, _ = io.WriteString(hash, arg)
-		_, _ = hash.Write([]byte{0})
-	}
-	return fmt.Sprintf("%x", hash.Sum(nil))
 }
 
 func printUsage(writer io.Writer) {

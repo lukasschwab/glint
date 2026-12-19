@@ -2,6 +2,7 @@ package glint
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"os"
 	"os/exec"
@@ -43,6 +44,50 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		if warmOutput != depOutput {
 			t.Fatalf("warm diagnostics changed:\nfirst:\n%s\nwarm:\n%s", depOutput, warmOutput)
 		}
+		// The reverse transition must not replay diagnostic output from
+		// a package that is now only a dependency.
+		if strings.Contains(rootOutput, "cache probe for example.com/target/dep") {
+			t.Fatalf("dependency reported a diagnostic:\n%s", rootOutput)
+		}
+		reverseCache := t.TempDir()
+		runProbe(t, binary, module, reverseCache, "./dep")
+		reverseOutput := runProbe(t, binary, module, reverseCache, "./root")
+		if strings.Contains(reverseOutput, "cache probe for example.com/target/dep") {
+			t.Fatalf("cached root diagnostics leaked into dependency output:\n%s", reverseOutput)
+		}
+	})
+
+	t.Run("fixed toolchains reuse diagnostic roots across target sets", func(t *testing.T) {
+		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
+		cache := t.TempDir()
+		trace := t.TempDir()
+		t.Setenv("CACHEPROBE_TRACE", trace)
+		command := exec.Command("go", "env", "GOVERSION")
+		command.Dir = module
+		output, err := command.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		fixed := vetHashesRootRole(strings.TrimSpace(string(output)))
+
+		runProbe(t, binary, module, cache, "./dep")
+		marker := filepath.Join(trace, base64.RawURLEncoding.EncodeToString([]byte("example.com/target/dep")))
+		if err := os.Remove(marker); err != nil {
+			t.Fatalf("first invocation did not analyze dep: %v", err)
+		}
+		result := runProbe(t, binary, module, cache, "./...")
+		if !strings.Contains(result, "cache probe for example.com/target/dep") ||
+			!strings.Contains(result, "cache probe for example.com/target/root") ||
+			!strings.Contains(result, "dependency fact from example.com/target/dep") {
+			t.Fatalf("second invocation lost diagnostics or facts:\n%s", result)
+		}
+		_, err = os.Stat(marker)
+		if fixed && !os.IsNotExist(err) {
+			t.Fatalf("fixed toolchain %s did not reuse cached dep root: %v", output, err)
+		}
+		if !fixed && err != nil {
+			t.Fatalf("legacy toolchain %s incorrectly reused dep root: %v", output, err)
+		}
 	})
 
 	t.Run("relative targets include their semantic working directory", func(t *testing.T) {
@@ -59,7 +104,7 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		}
 	})
 
-	t.Run("shared cache rebases paths between worktrees", func(t *testing.T) {
+	t.Run("shared cache preserves paths between worktrees", func(t *testing.T) {
 		base := t.TempDir()
 		first := newProbeModule(t, filepath.Join(base, "first"), false)
 		second := newProbeModule(t, filepath.Join(base, "second"), false)
@@ -71,10 +116,62 @@ func TestCachedBackendCorrectness(t *testing.T) {
 			t.Fatalf("first output has wrong path:\n%s", firstOutput)
 		}
 		if !strings.Contains(secondOutput, filepath.Join(second, "dep", "dep.go")) {
-			t.Fatalf("second output was not rebased:\n%s", secondOutput)
+			t.Fatalf("second output has wrong path:\n%s", secondOutput)
 		}
 		if strings.Contains(secondOutput, first) {
 			t.Fatalf("second output leaked first worktree path:\n%s", secondOutput)
+		}
+	})
+
+	t.Run("imported positions from cached exports stay in current worktree", func(t *testing.T) {
+		base := t.TempDir()
+		first := newProbeModule(t, filepath.Join(base, "first"), true)
+		second := newProbeModule(t, filepath.Join(base, "second"), true)
+		cache := t.TempDir()
+		// The dependency is unchanged but the root must be analyzed again.
+		// Rebasing cached JSON alone cannot repair a stale imported object's
+		// position when it is used in a *new* diagnostic.
+		writeTestFile(t, filepath.Join(second, "root", "root.go"), "package root\n\nimport \"example.com/target/dep\"\n\nconst Value = dep.Value + 1\n")
+		for _, directory := range []string{first, second} {
+			output := runProbe(t, binary, directory, cache, "./...")
+			related := filepath.Join(directory, "dep", "dep.go") + ":3:7: \tdependency fact from example.com/target/dep"
+			if !strings.Contains(output, related) {
+				t.Fatalf("related diagnostic is not using current dependency position %q:\n%s", related, output)
+			}
+			if directory == second && strings.Contains(output, first) {
+				t.Fatalf("second worktree's diagnostics leaked first worktree paths:\n%s", output)
+			}
+		}
+	})
+
+	t.Run("workspace exports stay in current worktree", func(t *testing.T) {
+		base := t.TempDir()
+		cache := t.TempDir()
+		first := filepath.Join(base, "first")
+		second := filepath.Join(base, "second")
+		for _, directory := range []string{first, second} {
+			for _, module := range []string{"dep", "root"} {
+				path := filepath.Join(directory, module)
+				if err := os.MkdirAll(path, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				writeTestFile(t, filepath.Join(path, "go.mod"), "module example.com/work/"+module+"\n\ngo 1.26.0\n")
+			}
+			writeTestFile(t, filepath.Join(directory, "go.work"), "go 1.26.0\n\nuse (\n\t./dep\n\t./root\n)\n")
+			writeTestFile(t, filepath.Join(directory, "dep", "dep.go"), "package dep\n\nconst Value = 1\n")
+			rootSource := "package root\n\nimport \"example.com/work/dep\"\n\nconst Value = dep.Value"
+			if directory == second {
+				rootSource += " + 1"
+			}
+			writeTestFile(t, filepath.Join(directory, "root", "root.go"), rootSource+"\n")
+			output := runProbe(t, binary, directory, cache, "./dep/...", "./root/...")
+			related := filepath.Join(directory, "dep", "dep.go") + ":3:7: \tdependency fact from example.com/work/dep"
+			if !strings.Contains(output, related) {
+				t.Fatalf("related diagnostic is not using current workspace dependency position %q:\n%s", related, output)
+			}
+			if directory == second && strings.Contains(output, first) {
+				t.Fatalf("second workspace's diagnostics leaked first workspace paths:\n%s", output)
+			}
 		}
 	})
 
@@ -118,7 +215,10 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		second := newProbeModule(t, filepath.Join(base, "second"), false)
 		cache := t.TempDir()
 
-		for _, directory := range []string{first, second} {
+		// Restoring the pre-fix content must also replay the cached fix
+		// archive correctly in the same directory.
+		for _, directory := range []string{first, second, first} {
+			writeTestFile(t, filepath.Join(directory, "dep", "dep.go"), "package dep\n\nconst Value = 1\n")
 			output, err := executeProbe(binary, directory, cache, "-fix", "./dep")
 			if err != nil {
 				t.Fatalf("apply fix in %s: %v\n%s", directory, err, output)
