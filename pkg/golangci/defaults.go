@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/passes/inline"
 	vet "golang.org/x/tools/go/analysis/suite/vet"
 
 	"github.com/gordonklaus/ineffassign/pkg/ineffassign"
@@ -14,7 +15,6 @@ import (
 	gosimple "honnef.co/go/tools/simple"
 	"honnef.co/go/tools/staticcheck"
 	"honnef.co/go/tools/stylecheck"
-	"honnef.co/go/tools/unused"
 )
 
 // DefaultAnalyzers run by golangci-lint when no config is provided; see
@@ -26,23 +26,19 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 	result = append(result, extractHonnefAnalyzers(gosimple.Analyzers)...)
 	result = append(result, DefaultVetAnalyzers...)
 	result = append(result, ineffassign.Analyzer)
-	// Retain the prior default set where possible across the Go 1.27
-	// compatibility upgrade. SA9010 is new in honnef.co/go/tools v0.8.
-	// SA5011 was removed upstream because its implementation is broken.
-	result = append(result, analyzersExcept(extractHonnefAnalyzers(staticcheck.Analyzers), "SA9010")...)
+	result = append(result, extractHonnefAnalyzers(staticcheck.Analyzers)...)
 	result = append(result, defaultStyleAnalyzers()...)
 	result = append(result, extractHonnefAnalyzers(quickfix.Analyzers)...)
-	result = append(result, unused.Analyzer.Analyzer)
+	result = append(result, unusedAnalyzer())
 
 	return result
 }
 
 // DefaultVetAnalyzers matches golangci-lint's modern default vet suite.
 // loopclosure remains available upstream for callers analyzing pre-Go 1.22
-// modules, but golangci-lint excludes it for current Go versions. Keep the
-// existing default set when upgrading x/tools for vet protocol compatibility:
-// scannererr and sqlrowserr were added to the Go 1.28 vet suite.
-var DefaultVetAnalyzers = analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr")
+// modules. golangci-lint v2.16.0 includes inline from go fix, but not
+// scannererr or sqlrowserr from Go 1.28.
+var DefaultVetAnalyzers = append(analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr"), inline.Analyzer)
 
 var golangciDisabledStyleAnalyzers = map[string]struct{}{
 	"ST1000": {},

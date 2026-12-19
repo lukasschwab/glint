@@ -25,13 +25,9 @@ func main() {
 Add, remove, and configure analyzers in Go. See [GitHub Actions](docs/github-actions.md)
 for an isolated tools module and cache-aware CI setup.
 
-
-**Default analyzer compatibility:** Staticcheck v0.8.2 supports the newer
-Go toolchains' source syntax. Its `SA5011` (possible nil pointer
-dereference) analyzer was disabled upstream because its implementation no
-longer works, and is no longer included in Glint's defaults. The upgrade
-does not automatically enable new analyzers: the 190 remaining default
-analyzer names otherwise match the previous suite.
+`golangci.DefaultAnalyzers()` targets golangci-lint v2.16.0's default checks
+for modern Go modules. For unused code, use the Staticcheck name `U1000`
+in flags and directives (for example, `//nolint:U1000`).
 
 ### `-fix`
 

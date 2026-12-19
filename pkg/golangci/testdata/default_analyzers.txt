@@ -139,6 +139,7 @@ SA9006
 SA9007
 SA9008
 SA9009
+SA9010
 ST1001
 ST1005
 ST1006
@@ -170,6 +171,7 @@ hostport
 httpresponse
 ifaceassert
 ineffassign
+inline
 lostcancel
 nilfunc
 printf

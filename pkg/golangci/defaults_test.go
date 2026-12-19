@@ -6,11 +6,26 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/lukasschwab/glint/pkg/nolint"
+	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-// Compare the full membership with the suite on main before the toolchain
-// compatibility upgrades, except for SA5011 (removed upstream because it
-// no longer works). Do not silently add new analyzers on upgrades.
+func TestDefaultDiagnostics(t *testing.T) {
+	for _, a := range DefaultAnalyzers() {
+		switch a.Name {
+		case "U1000", "SA9010", "inline", "errcheck":
+			t.Run(a.Name, func(t *testing.T) {
+				check := *a
+				nolint.Wrap(&check)
+				analysistest.Run(t, analysistest.TestData(), &check, a.Name)
+			})
+		}
+	}
+}
+
+// Pin golangci-lint v2.16.0's defaults for modern Go modules, using the
+// upstream name U1000 for its unused linter.
 func TestDefaultAnalyzerNames(t *testing.T) {
 	data, err := os.ReadFile("testdata/default_analyzers.txt")
 	if err != nil {
@@ -31,6 +46,8 @@ func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 	want := map[string]bool{
 		"hostport":  true,
 		"waitgroup": true,
+		"inline":    true,
+		"SA9010":    true,
 	}
 	for i := 1; i <= 12; i++ {
 		want[fmt.Sprintf("QF%04d", 1000+i)] = true
@@ -60,13 +77,13 @@ func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 			t.Errorf("default analyzers unexpectedly include %q", name)
 		}
 	}
-	for _, name := range []string{"loopclosure", "scannererr", "sqlrowserr", "SA5011", "SA9010"} {
+	for _, name := range []string{"loopclosure", "scannererr", "sqlrowserr", "SA5011"} {
 		if seen[name] {
 			t.Errorf("default analyzers unexpectedly include %q", name)
 		}
 	}
 
-	if got, want := len(seen), 190; got != want {
+	if got, want := len(seen), 192; got != want {
 		t.Errorf("got %d default analyzers, want %d", got, want)
 	}
 }
