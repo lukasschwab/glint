@@ -25,6 +25,10 @@ func main() {
 Add, remove, and configure analyzers in Go. See [GitHub Actions](docs/github-actions.md)
 for an isolated tools module and cache-aware CI setup.
 
+See [cache behavior](docs/github-actions.md#cache-behavior) for differences
+across Go toolchains and [Go 1.28's experimental `go.vet` integration](docs/vetfiles.md)
+for an alternative to the CLI with native per-analyzer caching.
+
 ### `-fix`
 
 `glint` can apply analyzer-produced autofixes.
