@@ -23,6 +23,17 @@ func TestTestFlagDoesNotSelectTestsAnalyzer(t *testing.T) {
 	}
 }
 
+func TestTrimpathPassesThroughToGo(t *testing.T) {
+	t.Parallel()
+	for _, flag := range []string{"-trimpath", "-trimpath=true", "-trimpath=false"} {
+		args := []string{flag, "./..."}
+		options, err := parseUserOptions(args)
+		if err != nil || !slices.Equal(options.args, args) {
+			t.Errorf("parseUserOptions(%q): got %q, %v", args, options.args, err)
+		}
+	}
+}
+
 func TestTestFalseIsRejected(t *testing.T) {
 	t.Parallel()
 

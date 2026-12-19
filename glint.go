@@ -135,9 +135,6 @@ func parseUserOptions(args []string) (userOptions, error) {
 			if !value {
 				return options, fmt.Errorf("-test=false is not supported by the go vet backend")
 			}
-		case arg == "-trimpath" || strings.HasPrefix(arg, "-trimpath="):
-			// Vet exports contain absolute positions, so Glint always
-			// disables trimpath for analyzed packages (see cache.go).
 		case arg == "-h" || arg == "-help" || arg == "--help":
 			options.showUsage = true
 		default:
@@ -177,7 +174,6 @@ func runUserCommand(args []string) int {
 	}
 	goArgs := []string{
 		"vet",
-		"-trimpath=false",
 		"-vettool=" + executable,
 	}
 	if scope != "" {

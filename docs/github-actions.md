@@ -152,12 +152,6 @@ The action does not override `GOCACHE` or `GOCACHEPROG`. Glint inherits both,
 which lets repositories use the same local or remote build-cache policy as
 their other Go commands.
 
-Glint scopes analysis to physical package paths: exported type information
-contains absolute source positions, including positions in dependencies. A
-shared cache is safe across worktrees, but analysis results cannot generally
-be reused when the checkout moves. Use a stable checkout path (and Go
-installation) to maximize reuse, for example when restoring a CI cache.
-This does not affect the separate trim-path build of the linter executable.
 
 Go 1.26.9, 1.27.2 and 1.28rc1 or newer include the diagnostic-root versus
 dependency-only distinction in their vet cache keys. Glint can reuse
