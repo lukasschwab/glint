@@ -2,6 +2,8 @@
 package golangci
 
 import (
+	"slices"
+
 	"golang.org/x/tools/go/analysis"
 	vet "golang.org/x/tools/go/analysis/suite/vet"
 
@@ -34,8 +36,10 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 
 // DefaultVetAnalyzers matches golangci-lint's modern default vet suite.
 // loopclosure remains available upstream for callers analyzing pre-Go 1.22
-// modules, but golangci-lint excludes it for current Go versions.
-var DefaultVetAnalyzers = analyzersExcept(vet.Suite, "loopclosure")
+// modules, but golangci-lint excludes it for current Go versions. Keep the
+// existing default set when upgrading x/tools for vet protocol compatibility:
+// scannererr and sqlrowserr were added to the Go 1.28 vet suite.
+var DefaultVetAnalyzers = analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr")
 
 var golangciDisabledStyleAnalyzers = map[string]struct{}{
 	"ST1000": {},
@@ -56,10 +60,10 @@ func defaultStyleAnalyzers() []*analysis.Analyzer {
 	return result
 }
 
-func analyzersExcept(analyzers []*analysis.Analyzer, excludedName string) []*analysis.Analyzer {
+func analyzersExcept(analyzers []*analysis.Analyzer, excludedNames ...string) []*analysis.Analyzer {
 	var result []*analysis.Analyzer
 	for _, analyzer := range analyzers {
-		if analyzer.Name != excludedName {
+		if !slices.Contains(excludedNames, analyzer.Name) {
 			result = append(result, analyzer)
 		}
 	}

@@ -7,7 +7,7 @@ require (
 	github.com/gordonklaus/ineffassign v0.2.0
 	github.com/kkHAIKE/contextcheck v1.1.6
 	github.com/lukasschwab/nilinterface v0.0.8
-	golang.org/x/tools v0.48.0
+	golang.org/x/tools v0.54.0
 	mvdan.cc/unparam v0.0.0-20251027182757-5beb8c8f8f15
 )
 
@@ -23,7 +23,7 @@ require (
 
 require (
 	github.com/kisielk/errcheck v1.20.0
-	golang.org/x/mod v0.38.0
-	golang.org/x/sync v0.22.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
 	honnef.co/go/tools v0.7.0
 )
