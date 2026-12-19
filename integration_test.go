@@ -2,28 +2,33 @@ package glint
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/base64"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
 )
+
+// Embed the probe so edits invalidate the test result even though a subprocess builds it.
+//
+//go:embed internal/testcmd/cacheprobe/main.go
+var cacheProbeSource string
 
 func TestCachedBackendCorrectness(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs an integration-test vettool")
 	}
 
-	repository := repositoryRoot(t)
-	binary := filepath.Join(t.TempDir(), "cacheprobe")
-	buildCache := t.TempDir()
-	command := exec.Command("go", "build", "-o", binary, "./internal/testcmd/cacheprobe")
-	command.Dir = repository
-	command.Env = environmentWith(os.Environ(), "GOCACHE", buildCache)
+	dir := t.TempDir()
+	source := filepath.Join(dir, "main.go")
+	writeTestFile(t, source, cacheProbeSource)
+	binary := filepath.Join(dir, "cacheprobe")
+	// Reuse the build cache for the tool, but isolate each scenario below.
+	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, source)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("build cacheprobe: %v\n%s", err, output)
 	}
@@ -232,15 +237,6 @@ func TestCachedBackendCorrectness(t *testing.T) {
 			}
 		}
 	})
-}
-
-func repositoryRoot(t *testing.T) string {
-	t.Helper()
-	_, filename, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("locate integration test")
-	}
-	return filepath.Dir(filename)
 }
 
 func newProbeModule(t *testing.T, directory string, withRoot bool) string {
