@@ -25,9 +25,6 @@ func main() {
 Add, remove, and configure analyzers in Go. See [GitHub Actions](docs/github-actions.md)
 for an isolated tools module and cache-aware CI setup.
 
-See [cache behavior](docs/github-actions.md#cache-behavior) for differences
-across Go toolchains and [Go 1.28's experimental `go.vet` integration](docs/vetfiles.md)
-for an alternative to the CLI with native per-analyzer caching.
 
 **Default analyzer compatibility:** Staticcheck v0.8.2 supports the newer
 Go toolchains' source syntax. Its `SA5011` (possible nil pointer

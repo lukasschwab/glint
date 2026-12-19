@@ -152,20 +152,6 @@ The action does not override `GOCACHE` or `GOCACHEPROG`. Glint inherits both,
 which lets repositories use the same local or remote build-cache policy as
 their other Go commands.
 
-
-Go 1.26.9, 1.27.2 and 1.28rc1 or newer include the diagnostic-root versus
-dependency-only distinction in their vet cache keys. Glint can reuse
-analysis of the same package across different target sets on these releases.
-Older releases use an invocation-wide scope to prevent lost or spurious
-diagnostics. Glint detects the Go toolchain selected at invocation time,
-not the toolchain used to build the linter. Older toolchains also include
-module/workspace and GOROOT context in the scope and do not share vet
-results for overlay invocations, whose replacement filenames are not
-necessarily represented in their vet cache keys.
-
-For experimental per-analyzer caching during `go test` in Go 1.28, see
-[Trying Go 1.28's `go.vet` experiment](vetfiles.md).
-
 Formatting and non-`analysis.Analyzer` checks remain separate workflow steps.
 For example, keep `gofmt`, `gci`, or generated-file checks alongside Glint
 rather than hiding them in the linter driver.
