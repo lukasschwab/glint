@@ -25,5 +25,5 @@ require (
 	github.com/kisielk/errcheck v1.20.0
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	honnef.co/go/tools v0.7.0
+	honnef.co/go/tools v0.8.2
 )

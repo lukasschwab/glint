@@ -26,7 +26,10 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 	result = append(result, extractHonnefAnalyzers(gosimple.Analyzers)...)
 	result = append(result, DefaultVetAnalyzers...)
 	result = append(result, ineffassign.Analyzer)
-	result = append(result, extractHonnefAnalyzers(staticcheck.Analyzers)...)
+	// Retain the prior default set where possible across the Go 1.27
+	// compatibility upgrade. SA9010 is new in honnef.co/go/tools v0.8.
+	// SA5011 was removed upstream because its implementation is broken.
+	result = append(result, analyzersExcept(extractHonnefAnalyzers(staticcheck.Analyzers), "SA9010")...)
 	result = append(result, defaultStyleAnalyzers()...)
 	result = append(result, extractHonnefAnalyzers(quickfix.Analyzers)...)
 	result = append(result, unused.Analyzer.Analyzer)

@@ -29,6 +29,13 @@ See [cache behavior](docs/github-actions.md#cache-behavior) for differences
 across Go toolchains and [Go 1.28's experimental `go.vet` integration](docs/vetfiles.md)
 for an alternative to the CLI with native per-analyzer caching.
 
+**Default analyzer compatibility:** Staticcheck v0.8.2 supports the newer
+Go toolchains' source syntax. Its `SA5011` (possible nil pointer
+dereference) analyzer was disabled upstream because its implementation no
+longer works, and is no longer included in Glint's defaults. The upgrade
+does not automatically enable new analyzers: the 190 remaining default
+analyzer names otherwise match the previous suite.
+
 ### `-fix`
 
 `glint` can apply analyzer-produced autofixes.
