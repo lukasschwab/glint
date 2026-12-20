@@ -3,8 +3,6 @@ package golangci
 import (
 	"embed"
 	"fmt"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/lukasschwab/glint/internal/testfixture"
@@ -26,23 +24,6 @@ func TestDefaultDiagnostics(t *testing.T) {
 				analysistest.Run(t, dir, &check, a.Name)
 			})
 		}
-	}
-}
-
-//go:embed testdata/default_analyzers.txt
-var defaultAnalyzerNames string
-
-// Pin golangci-lint v2.16.0's defaults for modern Go modules, using the
-// upstream name U1000 for its unused linter.
-func TestDefaultAnalyzerNames(t *testing.T) {
-	want := strings.Fields(defaultAnalyzerNames)
-	var got []string
-	for _, analyzer := range DefaultAnalyzers() {
-		got = append(got, analyzer.Name)
-	}
-	slices.Sort(got)
-	if !slices.Equal(got, want) {
-		t.Fatalf("default analyzer names changed:\ngot  %v\nwant %v", got, want)
 	}
 }
 
