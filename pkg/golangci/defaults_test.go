@@ -1,17 +1,22 @@
 package golangci
 
 import (
+	"embed"
 	"fmt"
 	"testing"
 
+	"github.com/lukasschwab/glint/internal/testfixture"
 	"github.com/lukasschwab/glint/pkg/nolint"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
+//go:embed testdata/src
+var fixtures embed.FS
+
 func TestUnused(t *testing.T) {
 	a := unusedAnalyzer()
 	nolint.Wrap(a)
-	analysistest.Run(t, analysistest.TestData(), a, "U1000")
+	analysistest.Run(t, testfixture.Dir(t, fixtures), a, "U1000")
 }
 
 func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
