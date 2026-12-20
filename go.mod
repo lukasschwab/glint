@@ -5,7 +5,7 @@ go 1.26.9
 require (
 	github.com/ashanbrown/forbidigo/v2 v2.3.0
 	github.com/gordonklaus/ineffassign v0.2.0
-	github.com/kisielk/errcheck v1.20.0
+	github.com/kisielk/errcheck v1.30.0
 	github.com/kkHAIKE/contextcheck v1.1.6
 	github.com/lukasschwab/nilinterface v0.0.8
 	golang.org/x/tools v0.54.0
