@@ -26,9 +26,6 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 	result = append(result, extractHonnefAnalyzers(gosimple.Analyzers)...)
 	result = append(result, DefaultVetAnalyzers...)
 	result = append(result, ineffassign.Analyzer)
-	// Retain the prior default set where possible across the Go 1.27
-	// compatibility upgrade. SA9010 is new in honnef.co/go/tools v0.8.
-	// SA5011 was removed upstream because its implementation is broken.
 	result = append(result, analyzersExcept(extractHonnefAnalyzers(staticcheck.Analyzers), "SA9010")...)
 	result = append(result, defaultStyleAnalyzers()...)
 	result = append(result, extractHonnefAnalyzers(quickfix.Analyzers)...)
@@ -38,10 +35,6 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 }
 
 // DefaultVetAnalyzers matches golangci-lint's modern default vet suite.
-// loopclosure remains available upstream for callers analyzing pre-Go 1.22
-// modules, but golangci-lint excludes it for current Go versions. Keep the
-// existing default set when upgrading x/tools for vet protocol compatibility:
-// scannererr and sqlrowserr were added to the Go 1.28 vet suite.
 var DefaultVetAnalyzers = analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr")
 
 var golangciDisabledStyleAnalyzers = map[string]struct{}{

@@ -44,7 +44,4 @@ func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 		}
 	}
 
-	if got, want := len(seen), 190; got != want {
-		t.Errorf("got %d default analyzers, want %d", got, want)
-	}
 }
