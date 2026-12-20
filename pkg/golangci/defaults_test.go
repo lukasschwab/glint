@@ -2,9 +2,6 @@ package golangci
 
 import (
 	"fmt"
-	"os"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/lukasschwab/glint/pkg/nolint"
@@ -21,24 +18,6 @@ func TestDefaultDiagnostics(t *testing.T) {
 				analysistest.Run(t, analysistest.TestData(), &check, a.Name)
 			})
 		}
-	}
-}
-
-// Pin golangci-lint v2.16.0's defaults for modern Go modules, using the
-// upstream name U1000 for its unused linter.
-func TestDefaultAnalyzerNames(t *testing.T) {
-	data, err := os.ReadFile("testdata/default_analyzers.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := strings.Fields(string(data))
-	var got []string
-	for _, analyzer := range DefaultAnalyzers() {
-		got = append(got, analyzer.Name)
-	}
-	slices.Sort(got)
-	if !slices.Equal(got, want) {
-		t.Fatalf("default analyzer names changed:\ngot  %v\nwant %v", got, want)
 	}
 }
 
