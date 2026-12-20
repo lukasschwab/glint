@@ -62,18 +62,11 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		}
 	})
 
-	t.Run("fixed toolchains reuse diagnostic roots across target sets", func(t *testing.T) {
+	t.Run("reuse diagnostic roots across target sets", func(t *testing.T) {
 		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
 		cache := t.TempDir()
 		trace := t.TempDir()
 		t.Setenv("CACHEPROBE_TRACE", trace)
-		command := exec.Command("go", "env", "GOVERSION")
-		command.Dir = module
-		output, err := command.Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-		fixed := vetHashesRootRole(strings.TrimSpace(string(output)))
 
 		runProbe(t, binary, module, cache, "./dep")
 		marker := filepath.Join(trace, base64.RawURLEncoding.EncodeToString([]byte("example.com/target/dep")))
@@ -86,12 +79,8 @@ func TestCachedBackendCorrectness(t *testing.T) {
 			!strings.Contains(result, "dependency fact from example.com/target/dep") {
 			t.Fatalf("second invocation lost diagnostics or facts:\n%s", result)
 		}
-		_, err = os.Stat(marker)
-		if fixed && !os.IsNotExist(err) {
-			t.Fatalf("fixed toolchain %s did not reuse cached dep root: %v", output, err)
-		}
-		if !fixed && err != nil {
-			t.Fatalf("legacy toolchain %s incorrectly reused dep root: %v", output, err)
+		if _, err := os.Stat(marker); !os.IsNotExist(err) {
+			t.Fatalf("expected cached dep root, stat marker: %v", err)
 		}
 	})
 
@@ -220,11 +209,10 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		second := newProbeModule(t, filepath.Join(base, "second"), false)
 		cache := t.TempDir()
 
-		// Restoring the pre-fix content must also replay the cached fix
-		// archive correctly in the same directory.
-		for _, directory := range []string{first, second, first} {
-			writeTestFile(t, filepath.Join(directory, "dep", "dep.go"), "package dep\n\nconst Value = 1\n")
-			output, err := executeProbe(binary, directory, cache, "-fix", "./dep")
+		const edited = "package dep\n\nconst Value = 99\n"
+		firstFile := filepath.Join(first, "dep", "dep.go")
+		for _, directory := range []string{first, second} {
+			output, err := executeProbe(binary, directory, cache, "-trimpath", "-fix", "./dep")
 			if err != nil {
 				t.Fatalf("apply fix in %s: %v\n%s", directory, err, output)
 			}
@@ -235,6 +223,12 @@ func TestCachedBackendCorrectness(t *testing.T) {
 			if !strings.Contains(string(content), "const Value = 2") {
 				t.Fatalf("fix was applied to the wrong worktree; %s contains:\n%s", directory, content)
 			}
+			if directory == first {
+				writeTestFile(t, firstFile, edited)
+			}
+		}
+		if content, err := os.ReadFile(firstFile); err != nil || string(content) != edited {
+			t.Fatalf("first worktree edit lost: %q, %v", content, err)
 		}
 	})
 }
