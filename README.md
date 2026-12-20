@@ -26,10 +26,6 @@ func main() {
 Add, remove, and configure analyzers in Go. See [GitHub Actions](docs/github-actions.md)
 for an isolated tools module and cache-aware CI setup.
 
-`golangci.DefaultAnalyzers()` targets golangci-lint v2.16.0's default checks
-for modern Go modules. For unused code, use the Staticcheck name `U1000`
-in flags and directives (for example, `//nolint:U1000`).
-
 ### `-fix`
 
 `glint` can apply analyzer-produced autofixes.
