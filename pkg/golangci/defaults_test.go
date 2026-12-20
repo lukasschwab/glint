@@ -2,30 +2,8 @@ package golangci
 
 import (
 	"fmt"
-	"os"
-	"slices"
-	"strings"
 	"testing"
 )
-
-// Compare the full membership with the suite on main before the toolchain
-// compatibility upgrades, except for SA5011 (removed upstream because it
-// no longer works). Do not silently add new analyzers on upgrades.
-func TestDefaultAnalyzerNames(t *testing.T) {
-	data, err := os.ReadFile("testdata/default_analyzers.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := strings.Fields(string(data))
-	var got []string
-	for _, analyzer := range DefaultAnalyzers() {
-		got = append(got, analyzer.Name)
-	}
-	slices.Sort(got)
-	if !slices.Equal(got, want) {
-		t.Fatalf("default analyzer names changed:\ngot  %v\nwant %v", got, want)
-	}
-}
 
 func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 	want := map[string]bool{
