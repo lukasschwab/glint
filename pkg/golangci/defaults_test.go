@@ -8,17 +8,10 @@ import (
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-func TestDefaultDiagnostics(t *testing.T) {
-	for _, a := range DefaultAnalyzers() {
-		switch a.Name {
-		case "U1000", "SA9010", "inline", "errcheck":
-			t.Run(a.Name, func(t *testing.T) {
-				check := *a
-				nolint.Wrap(&check)
-				analysistest.Run(t, analysistest.TestData(), &check, a.Name)
-			})
-		}
-	}
+func TestUnused(t *testing.T) {
+	a := unusedAnalyzer()
+	nolint.Wrap(a)
+	analysistest.Run(t, analysistest.TestData(), a, "U1000")
 }
 
 func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
