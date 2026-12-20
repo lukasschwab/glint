@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/passes/inline"
 	vet "golang.org/x/tools/go/analysis/suite/vet"
 
 	"github.com/gordonklaus/ineffassign/pkg/ineffassign"
@@ -14,7 +15,6 @@ import (
 	gosimple "honnef.co/go/tools/simple"
 	"honnef.co/go/tools/staticcheck"
 	"honnef.co/go/tools/stylecheck"
-	"honnef.co/go/tools/unused"
 )
 
 // DefaultAnalyzers run by golangci-lint when no config is provided; see
@@ -26,16 +26,16 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 	result = append(result, extractHonnefAnalyzers(gosimple.Analyzers)...)
 	result = append(result, DefaultVetAnalyzers...)
 	result = append(result, ineffassign.Analyzer)
-	result = append(result, analyzersExcept(extractHonnefAnalyzers(staticcheck.Analyzers), "SA9010")...)
+	result = append(result, extractHonnefAnalyzers(staticcheck.Analyzers)...)
 	result = append(result, defaultStyleAnalyzers()...)
 	result = append(result, extractHonnefAnalyzers(quickfix.Analyzers)...)
-	result = append(result, unused.Analyzer.Analyzer)
+	result = append(result, unusedAnalyzer())
 
 	return result
 }
 
 // DefaultVetAnalyzers matches golangci-lint's modern default vet suite.
-var DefaultVetAnalyzers = analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr")
+var DefaultVetAnalyzers = append(analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr"), inline.Analyzer)
 
 var golangciDisabledStyleAnalyzers = map[string]struct{}{
 	"ST1000": {},

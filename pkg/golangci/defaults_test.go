@@ -3,12 +3,23 @@ package golangci
 import (
 	"fmt"
 	"testing"
+
+	"github.com/lukasschwab/glint/pkg/nolint"
+	"golang.org/x/tools/go/analysis/analysistest"
 )
+
+func TestUnused(t *testing.T) {
+	a := unusedAnalyzer()
+	nolint.Wrap(a)
+	analysistest.Run(t, analysistest.TestData(), a, "U1000")
+}
 
 func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 	want := map[string]bool{
 		"hostport":  true,
 		"waitgroup": true,
+		"inline":    true,
+		"SA9010":    true,
 	}
 	for i := 1; i <= 12; i++ {
 		want[fmt.Sprintf("QF%04d", 1000+i)] = true
@@ -38,7 +49,7 @@ func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 			t.Errorf("default analyzers unexpectedly include %q", name)
 		}
 	}
-	for _, name := range []string{"loopclosure", "scannererr", "sqlrowserr", "SA5011", "SA9010"} {
+	for _, name := range []string{"loopclosure", "scannererr", "sqlrowserr", "SA5011"} {
 		if seen[name] {
 			t.Errorf("default analyzers unexpectedly include %q", name)
 		}
