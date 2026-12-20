@@ -2,6 +2,8 @@
 package golangci
 
 import (
+	"slices"
+
 	"golang.org/x/tools/go/analysis"
 	vet "golang.org/x/tools/go/analysis/suite/vet"
 
@@ -24,7 +26,7 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 	result = append(result, extractHonnefAnalyzers(gosimple.Analyzers)...)
 	result = append(result, DefaultVetAnalyzers...)
 	result = append(result, ineffassign.Analyzer)
-	result = append(result, extractHonnefAnalyzers(staticcheck.Analyzers)...)
+	result = append(result, analyzersExcept(extractHonnefAnalyzers(staticcheck.Analyzers), "SA9010")...)
 	result = append(result, defaultStyleAnalyzers()...)
 	result = append(result, extractHonnefAnalyzers(quickfix.Analyzers)...)
 	result = append(result, unused.Analyzer.Analyzer)
@@ -33,9 +35,7 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 }
 
 // DefaultVetAnalyzers matches golangci-lint's modern default vet suite.
-// loopclosure remains available upstream for callers analyzing pre-Go 1.22
-// modules, but golangci-lint excludes it for current Go versions.
-var DefaultVetAnalyzers = analyzersExcept(vet.Suite, "loopclosure")
+var DefaultVetAnalyzers = analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr")
 
 var golangciDisabledStyleAnalyzers = map[string]struct{}{
 	"ST1000": {},
@@ -56,10 +56,10 @@ func defaultStyleAnalyzers() []*analysis.Analyzer {
 	return result
 }
 
-func analyzersExcept(analyzers []*analysis.Analyzer, excludedName string) []*analysis.Analyzer {
+func analyzersExcept(analyzers []*analysis.Analyzer, excludedNames ...string) []*analysis.Analyzer {
 	var result []*analysis.Analyzer
 	for _, analyzer := range analyzers {
-		if analyzer.Name != excludedName {
+		if !slices.Contains(excludedNames, analyzer.Name) {
 			result = append(result, analyzer)
 		}
 	}

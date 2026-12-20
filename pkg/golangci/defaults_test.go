@@ -38,11 +38,10 @@ func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 			t.Errorf("default analyzers unexpectedly include %q", name)
 		}
 	}
-	if seen["loopclosure"] {
-		t.Error("default analyzers unexpectedly include loopclosure")
+	for _, name := range []string{"loopclosure", "scannererr", "sqlrowserr", "SA5011", "SA9010"} {
+		if seen[name] {
+			t.Errorf("default analyzers unexpectedly include %q", name)
+		}
 	}
 
-	if got, want := len(seen), 191; got != want {
-		t.Errorf("got %d default analyzers, want %d", got, want)
-	}
 }

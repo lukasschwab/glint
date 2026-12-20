@@ -150,8 +150,7 @@ entries.
 
 The action does not override `GOCACHE` or `GOCACHEPROG`. Glint inherits both,
 which lets repositories use the same local or remote build-cache policy as
-their other Go commands. Its trim-path invocation also makes cache entries safe
-to share between separate worktrees.
+their other Go commands.
 
 Formatting and non-`analysis.Analyzer` checks remain separate workflow steps.
 For example, keep `gofmt`, `gci`, or generated-file checks alongside Glint
