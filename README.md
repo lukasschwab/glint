@@ -3,7 +3,8 @@
 Experimental Go-defined metalinter.
 
 > [!NOTE]
-> Glint requires Go 1.26 or newer.
+> Glint supports Go 1.26.9+ on the 1.26 release line, or Go 1.27.2 and newer.
+> This also applies to the `go` command used to run vet ([Go issue #81757](https://go.dev/issue/81757)).
 
 Glint runs ordinary [`analysis.Analyzer`](https://pkg.go.dev/golang.org/x/tools/go/analysis)
 values through `go vet`, so analyzer results participate in the Go build cache.

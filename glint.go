@@ -2,6 +2,7 @@ package glint
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,8 +19,6 @@ import (
 	"golang.org/x/tools/go/analysis/unitchecker"
 )
 
-var cacheScope string
-
 // Main runs analyzers as a go vet compatible tool. User invocations are
 // delegated to go vet so compilation, facts, and diagnostics all use Go's
 // content-addressed build cache.
@@ -35,8 +34,7 @@ func Main(analyzers ...*analysis.Analyzer) {
 		log.Fatal(err)
 	}
 
-	// This no-op flag can add context omitted from older Go vet action keys.
-	flag.StringVar(&cacheScope, "glint.scope", "", "internal cache scope")
+	flag.String("glint.scope", "", "internal fix cache scope")
 
 	if hasConfigArgument(os.Args[1:]) || isUnitcheckerProtocolInvocation(os.Args[1:]) {
 		unitchecker.Main(analyzers...)
@@ -102,21 +100,23 @@ func parseUserOptions(args []string) (userOptions, error) {
 			options.json = value
 		case arg == "-alternateTool":
 			// vscode-go adds this compatibility flag to alternate linters.
-		case arg == "-fix":
+		case arg == "-fix" || arg == "--fix":
 			options.fix = true
 			options.args = append(options.args, arg)
-		case strings.HasPrefix(arg, "-fix="):
-			value, err := strconv.ParseBool(strings.TrimPrefix(arg, "-fix="))
+		case strings.HasPrefix(arg, "-fix="), strings.HasPrefix(arg, "--fix="):
+			_, raw, _ := strings.Cut(arg, "=")
+			value, err := strconv.ParseBool(raw)
 			if err != nil {
 				return options, fmt.Errorf("invalid value for -fix: %w", err)
 			}
 			options.fix = value
 			options.args = append(options.args, arg)
-		case arg == "-diff":
+		case arg == "-diff" || arg == "--diff":
 			options.diff = true
 			options.args = append(options.args, arg)
-		case strings.HasPrefix(arg, "-diff="):
-			value, err := strconv.ParseBool(strings.TrimPrefix(arg, "-diff="))
+		case strings.HasPrefix(arg, "-diff="), strings.HasPrefix(arg, "--diff="):
+			_, raw, _ := strings.Cut(arg, "=")
+			value, err := strconv.ParseBool(raw)
 			if err != nil {
 				return options, fmt.Errorf("invalid value for -diff: %w", err)
 			}
@@ -167,17 +167,14 @@ func runUserCommand(args []string) int {
 		executable = evaluated
 	}
 
-	scope, err := vetCacheScope(options)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "glint: determine vet cache scope: %v\n", err)
-		return 1
-	}
 	goArgs := []string{
 		"vet",
 		"-vettool=" + executable,
 	}
-	if scope != "" {
-		goArgs = append(goArgs, "-glint.scope="+scope)
+	if options.fix && !options.diff {
+		// Cached fix archives can overwrite files in a different checkout
+		// under -trimpath. Give each mutating invocation a fresh vet key.
+		goArgs = append(goArgs, "-glint.scope="+rand.Text())
 	}
 	structuredOutput := !options.fix && !options.diff
 	if structuredOutput {

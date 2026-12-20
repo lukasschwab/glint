@@ -35,9 +35,6 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 }
 
 // DefaultVetAnalyzers matches golangci-lint's modern default vet suite.
-// loopclosure remains available upstream for callers analyzing pre-Go 1.22
-// modules. golangci-lint v2.16.0 includes inline from go fix, but not
-// scannererr or sqlrowserr from Go 1.28.
 var DefaultVetAnalyzers = append(analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr"), inline.Analyzer)
 
 var golangciDisabledStyleAnalyzers = map[string]struct{}{
