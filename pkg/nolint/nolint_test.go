@@ -1,9 +1,11 @@
 package nolint_test
 
 import (
+	"embed"
 	"go/ast"
 	"testing"
 
+	"github.com/lukasschwab/glint/internal/testfixture"
 	"github.com/lukasschwab/glint/pkg/nolint"
 	nilinterface "github.com/lukasschwab/nilinterface/pkg/analyzer"
 	"golang.org/x/tools/go/analysis"
@@ -12,14 +14,17 @@ import (
 	"golang.org/x/tools/go/ast/inspector"
 )
 
+//go:embed testdata
+var fixtures embed.FS
+
 func TestAnalyzer(t *testing.T) {
-	testdata := analysistest.TestData()
+	testdata := testfixture.Dir(t, fixtures)
 	nolint.Wrap(nilinterface.Analyzer)
 	analysistest.Run(t, testdata, nilinterface.Analyzer, "./...")
 }
 
 func TestAnalyzerUsingInspector(t *testing.T) {
-	testdata := analysistest.TestData()
+	testdata := testfixture.Dir(t, fixtures)
 	analyzer := &analysis.Analyzer{
 		Name:     "inspectprobe",
 		Doc:      "reports main calls through a required inspector",
