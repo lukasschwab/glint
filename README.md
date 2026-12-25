@@ -23,7 +23,7 @@ func main() {
 }
 ```
 
-Add, remove, and configure analyzers in Go. See [GitHub Actions](docs/github-actions.md)
+Add, remove, and configure analyzers in Go. See [GitHub Actions](action/README.md)
 for an isolated tools module and cache-aware CI setup.
 
 ### `-fix`

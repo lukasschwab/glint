@@ -48,60 +48,6 @@ files from analyzer inputs, so facts and cross-file analysis remain intact.
 `diagnostics.Filter` can express other repository-specific diagnostic policy
 as a typed Go predicate. Keep such filters narrow and tested.
 
-## Contain compatibility adapters
-
-Prefer importing a linter's public `analysis.Analyzer` directly. When a
-library exposes a checker with a different API, first classify the adapter.
-
-Faithful, reusable GolangCI-Lint compatibility belongs in Glint when it only
-recreates the upstream GolangCI integration and accepts all policy as explicit
-arguments. These adapters live in linter-specific child packages so callers
-who only use `golangci.DefaultAnalyzers` do not compile or link their optional
-dependencies:
-
-```go
-import (
-	"github.com/lukasschwab/glint/pkg/golangci/contextcheck"
-	"github.com/lukasschwab/glint/pkg/golangci/forbidigo"
-	"github.com/lukasschwab/glint/pkg/golangci/gochecknoinits"
-	"github.com/lukasschwab/glint/pkg/golangci/unparam"
-)
-
-context := contextcheck.New("example.com/project")
-forbidden, err := forbidigo.New(patterns)
-noInits := gochecknoinits.New()
-unusedParams := unparam.New(false)
-```
-
-These are not GolangCI defaults, so callers append them deliberately. The
-forbidigo patterns, the module path passed to contextcheck, and unparam's
-exported-function setting remain consumer choices.
-
-Keep repository-specific policy and configuration in the repository-owned
-linter module instead:
-
-```text
-tools/glint/
-├── internal/
-│   └── policy/
-│       └── project_rules.go
-├── go.mod
-└── main.go
-```
-
-Do not move repository-specific forbidden patterns, path exceptions, analyzer
-settings, diagnostic filters, or wrappers around libraries that already expose
-a suitable public `analysis.Analyzer`. Keep those choices visible in the
-composition and give substantial consumer integrations focused behavioral
-tests.
-
-Remember that `go vet` invokes the analysis tool in a package-oriented process
-model. A wrapper that initializes a large global registry, reloads packages,
-or rereads every source file can repeat expensive setup for each package. Such
-tools may be better kept as explicit standalone workflow steps, just like
-formatters and module-level policy checks. This is an integration-performance
-decision, not a reason to make Glint own a fixed catalog of linters.
-
 ## Run it in CI
 
 Set up Go before invoking the action. Include both the application and linter
@@ -147,11 +93,3 @@ commit in the application repository would change the linter binary's vet-tool
 identity and invalidate every analyzer result. Linter source and dependency
 changes still produce a new build ID and invalidate the appropriate cache
 entries.
-
-The action does not override `GOCACHE` or `GOCACHEPROG`. Glint inherits both,
-which lets repositories use the same local or remote build-cache policy as
-their other Go commands.
-
-Formatting and non-`analysis.Analyzer` checks remain separate workflow steps.
-For example, keep `gofmt`, `gci`, or generated-file checks alongside Glint
-rather than hiding them in the linter driver.
