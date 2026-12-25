@@ -87,9 +87,3 @@ running its analyzers use Go's module and build caches, so `actions/setup-go`
 can restore both. The first run after an analyzer, setting, build tag, source,
 or dependency change does the work; unchanged reruns reuse the cached analyzer
 results.
-
-The linter build disables Go's automatic VCS stamping. Otherwise, an unrelated
-commit in the application repository would change the linter binary's vet-tool
-identity and invalidate every analyzer result. Linter source and dependency
-changes still produce a new build ID and invalidate the appropriate cache
-entries.
