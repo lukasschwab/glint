@@ -10,7 +10,7 @@ require (
 	github.com/lukasschwab/nilinterface v0.0.8
 	golang.org/x/tools v0.54.0
 	honnef.co/go/tools v0.8.2
-	mvdan.cc/unparam v0.0.0-20251027182757-5beb8c8f8f15
+	mvdan.cc/unparam v0.0.0-20261224234733-4ebdee23352e
 )
 
 require (
