@@ -125,3 +125,26 @@ extension runs the linter in the saved file's directory without adding a package
 argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so
 saving a file runs `glint -stdout .` for that package. The "Go: Lint Workspace"
 command (or `"go.lintOnSave": "workspace"`) appends `./...`.
+
+### GitHub Actions
+
+```yaml
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/glint/go.sum
+      - name: Test local analyzers
+        run: go -C tools/glint test -trimpath ./...
+      - uses: lukasschwab/glint/action@c8137f519ffef35dc381aa56191380d9c8bcd7cd
+        with:
+          linter-directory: tools/glint
+```
