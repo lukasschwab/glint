@@ -108,46 +108,36 @@ func lookup(m map[string]*int, key string) {
 
 VS Code's [`vscode-go` extension](https://github.com/golang/vscode-go) offers a
 fixed list of lint tools in its settings UI, but the `go.lintTool` setting
-accepts any executable name. Point it at a built `glint` binary and pass
-`-stdout`:
+accepts any executable name. Point it at a built `glint` binary:
 
 ```json
 {
     "go.lintTool": "glint",
-    "go.lintFlags": ["-stdout"]
-}
-```
-
-`go.lintOnSave` defaults to `package`: saving a file runs `glint -stdout` in the
-saved file's directory and reports diagnostics for that package. The "Go: Lint
-Workspace" command (or `"go.lintOnSave": "workspace"`) appends `./...` for a
-workspace-wide check. Don't put `./...` or `-fix` in `go.lintFlags`: scope
-belongs to the extension, and fixes should stay an explicit action.
-
-The extension finds `glint` through `go.alternateTools`, `GOBIN`, `GOPATH/bin`,
-or `PATH`. To use a locally built binary without installing it:
-
-```json
-{
+    "go.lintFlags": ["-stdout", "."],
     "go.alternateTools": {
         "glint": "/absolute/path/to/glint"
     }
 }
 ```
 
-`glint` isn't one of the extension's named lint tools, so the settings UI may
-flag the value; the extension still runs it. When a new lint starts, the
-extension cancels the previous one, kills its process tree, and discards the
-superseded results. Glint terminates promptly on `SIGINT` and `SIGTERM`, so a
-cancelled run neither lingers nor publishes stale diagnostics.
+`go.lintFlags` needs the `.` package pattern: for package-scope linting the
+extension runs the linter in the saved file's directory without adding a package
+argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so
+saving a file runs `glint -stdout .` for that package. The "Go: Lint Workspace"
+command (or `"go.lintOnSave": "workspace"`) appends `./...`.
 
-If you open the Go VS Code output, saving a file should trigger a `glint` run and
-print the findings. For example:
+When a new lint starts, the extension cancels the previous one, kills its
+process tree, and discards the superseded results. Glint terminates promptly on
+`SIGINT` and `SIGTERM`, so a cancelled run neither lingers nor publishes stale
+diagnostics.
+
+Saving a file runs `glint` and prints the findings to the Go output channel. For
+example:
 
 ```log
 2025-03-05 19:26:58.484 [info] Linting...
 2025-03-05 19:26:58.485 [info] Starting linting the current package at /Users/lukas/Programming/temp/fiber/middleware/etag
-2025-03-05 19:27:04.989 [info] /Users/lukas/Programming/temp/fiber/middleware/etag>Finished running tool: /Users/lukas/Programming/glint/glint -stdout
+2025-03-05 19:27:04.989 [info] /Users/lukas/Programming/temp/fiber/middleware/etag>Finished running tool: /Users/lukas/Programming/glint/glint -stdout .
 2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag.go:57:12 unchecked error
 2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag.go:61:15 unchecked error
 2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag.go:69:15 unchecked error
