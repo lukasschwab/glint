@@ -128,6 +128,10 @@ command (or `"go.lintOnSave": "workspace"`) appends `./...`.
 
 ### GitHub Actions
 
+Lint with `glint` in GitHub Actions: this repository ships an action that builds
+and runs the glint module in a subdirectory of your choosing. For example, if
+your repository defines a glint module in `tools/glint`:
+
 ```yaml
 jobs:
   lint:
@@ -148,3 +152,7 @@ jobs:
         with:
           linter-directory: tools/glint
 ```
+
+If the one-size-fits-all glint action doesn't suit your needs, use your own build
+and lint steps. If the `actions/setup-go` cache proves finicky, consider
+[`cloudx-io/setup-go`](https://github.com/cloudx-io/setup-go).
