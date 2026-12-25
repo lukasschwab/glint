@@ -1,10 +1,9 @@
 # ![](./static/glimmer-adaptive.svg) glint
 
-`glint` is a Go-defined metalinter so you can [bring your own
-linter](https://lukasschwab.me/blog/gen/bring-your-own-linter.html). It aims to
-be *faster, less opinionated, and agent-friendlier* than the competition. To use
-it, add a small Go subpackage that compiles the analyzers you want into a
-standalone binary.
+`glint` is a Go-defined metalinter It aims to be *faster, less opinionated, and
+agent-friendlier* than the competition. To use it, add a small Go subpackage
+that compiles the analyzers you want into a standalone binary. [Read the
+announcement and benchmarks.](https://lukasschwab.me/glint/)
 
 <details><summary>Use <code>glint</code> as a drop-in replacement for <code>golangci-lint</code></summary>
 
