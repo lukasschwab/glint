@@ -56,12 +56,99 @@
 .glint-splash [hidden] { display: none; }
 .glint-splash figcaption { position: absolute; inset: 16px auto auto 16px; max-width: calc(100% - 32px); line-height: 1.25; }
 .glint-splash figcaption a { display: block; padding: 6px 10px; background: white; border: 1px solid black; }
+.glint-splash .intro { order: 0; }
+.glint-splash .toc { margin-top: 1.5em; }
+.glint-splash .toc time { display: inline; }
+.glint-splash .toc a { white-space: nowrap; }
+.glint-splash .article-wrap { order: 1; flex-basis: 100%; min-width: 0; }
+.glint-splash article { width: calc(2 * var(--unit)); max-width: 100%; }
+.glint-splash article p, .glint-splash article ul, .glint-splash article pre { margin: 0 0 1.5em; }
+.glint-splash .benchmark-charts { width: min(calc(3 * var(--unit)), calc(100vw - 2 * var(--gutter))); }
+.glint-splash .memory-table-wrap { width: calc(2 * var(--unit)); max-width: 100%; overflow-x: auto; margin: 1.5em 0; }
+.glint-splash .memory-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+.glint-splash .memory-table th, .glint-splash .memory-table td { padding: .2em 0 .2em 1em; text-align: right; font-weight: normal; }
+.glint-splash .memory-table th:first-child { padding-left: 0; text-align: left; }
+.glint-splash .memory-table thead { border-bottom: 1px solid currentColor; }
+.glint-splash .memory-table thead th:not(:first-child) { box-sizing: border-box; white-space: nowrap; }
+.glint-splash .memory-table .memory-golangci { width: calc(13ch + 1em); }
+.glint-splash .memory-table .memory-glint { width: calc(5ch + 2em); }
+.glint-splash .memory-table tbody td:nth-child(3) { padding-left: 2em; }
+.glint-splash .memory-table .memory-change { width: calc(5ch + .5em); }
+.glint-splash .memory-table tbody td:last-child { padding-left: .5em; }
+.glint-splash .memory-table thead th[colspan] { padding-left: 0; text-align: right; }
+.glint-splash .memory-table tbody th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.glint-splash .binary-table { min-width: 320px; }
+.glint-splash .binary-table caption { text-align: left; margin-bottom: .75em; }
+.glint-splash .binary-table tbody th { white-space: normal; overflow-wrap: anywhere; }
+.glint-splash .timing-table-wrap { width: calc(2 * var(--unit)); max-width: 100%; overflow-x: auto; margin: 1.5em 0; }
+.glint-splash .timing-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; overflow-wrap: anywhere; }
+.glint-splash .timing-table th, .glint-splash .timing-table td { padding: .2em 0 .2em 2em; text-align: right; font-weight: normal; }
+.glint-splash .timing-table th:first-child { padding-left: 0; text-align: left; }
+.glint-splash .timing-table thead th:not(:first-child) { box-sizing: border-box; white-space: nowrap; }
+.glint-splash .timing-table th:nth-child(2) { width: calc(5ch + 2em); }
+.glint-splash .timing-table th:nth-child(3) { width: calc(4ch + 2em); }
+.glint-splash .timing-table th:nth-child(4) { width: calc(5ch + 2em); }
+.glint-splash .timing-table tbody th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.glint-splash .timing-table thead { border-bottom: 1px solid currentColor; }
+.glint-splash .timing-table tbody tr:hover { background: #f9f9f9; }
+
+.glint-splash .benchmark-charts p { max-width: calc(2 * var(--unit)); }
+.glint-splash .prompt-block { width: min(calc(3 * var(--unit)), calc(100vw - 2 * var(--gutter))); margin-bottom: 1.5em; }
+.glint-splash article ul { padding-left: 1.5em; }
+.glint-splash article h1 { font-size: 1em; font-weight: normal; margin: 2em 0 1em; }
+.glint-splash article pre { white-space: pre-line; overflow-wrap: anywhere; font: inherit; font-size: 14px; background: #f4f4f4; padding: 1em; margin-bottom: 0; }
+.glint-splash article code { font: inherit; }
+.glint-splash #agent-prompt { white-space: normal; }
+.glint-splash #agent-prompt span { display: block; }
+.glint-splash #agent-prompt .prompt-intro { margin-bottom: 1.5em; }
+.glint-splash #agent-prompt .prompt-item { padding-left: 2ch; text-indent: -2ch; }
+.glint-splash .copy-row { display: block; text-align: left; margin: 1.5em 0 0; }
+.glint-splash .footnote { font-size: .875em; }
+.glint-splash .copy-prompt { display: inline; width: auto; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.glint-splash .copy-prompt:hover { background: black; color: white; }
+.glint-splash .code-example { width: min(calc(3 * var(--unit)), calc(100vw - 2 * var(--gutter))); display: grid; grid-template-columns: minmax(0, calc(2 * var(--unit))) minmax(0, calc(var(--unit) - var(--gutter))); gap: var(--gutter); align-items: start; margin: 0 0 1.5em; }
+.glint-splash article .code-example pre { white-space: pre; overflow-x: auto; overflow-wrap: normal; font: 14px/1.5 Menlo, monospace; margin: 0; }
+.glint-splash .code-example .file-tree { grid-column: 2; grid-row: 1; font-size: .875em; }
+.glint-splash .code-example .file-name { display: none; }
+.glint-splash article .code-example .file-tree pre { background: none; padding: 0; font: inherit; }
+.glint-splash .code-example .source-code { grid-column: 1; grid-row: 1; box-sizing: border-box; width: 100%; min-width: 0; }
+@media (max-width: 799px) {
+  .glint-splash .code-example { display: flex; flex-direction: column; gap: .5em; width: 100%; }
+  .glint-splash .code-example .file-tree pre { display: none; }
+  .glint-splash .code-example .file-name { display: inline; }
+}
+.glint-splash .note-anchor { position: relative; }
+.glint-splash .benchmark-note { width: calc(2 * var(--unit)); max-width: 100%; }
+.glint-splash sup a, .glint-splash .footnote .footnote-back { text-decoration: none; }
+.glint-splash .footnote { display: block; margin: -1em 0 1.5em; }
+@media (min-width: 800px) {
+  .glint-splash .footnote { position: absolute; top: 0; left: calc(100% + var(--gutter)); width: calc(var(--unit) - var(--gutter)); margin: 0; }
+}
+@media (max-width: 799px) {
+  .glint-splash .intro {
+    width: calc(2 * var(--unit));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--gutter);
+  }
+  .glint-splash .toc { margin-top: 0; }
+}
+@media (max-width: 559px) {
+  .glint-splash { --gutter: 20px; }
+}
 </style>
 </head>
 <body class="glint-page">
   <main class="glint-splash">
-    <section>
+    <section class="intro">
       <p><a href="https://github.com/lukasschwab/glint">glint</a><br>is a Go-defined<br>metalinter — faster,<br>less opinionated,<br>and more extensible<br>than golangci-lint.</p>
+      <nav class="toc" aria-label="Table of contents">
+        <time datetime="2026-12-24">2026-12-24</time> v1.0.0
+        <br>
+        <span aria-hidden="true">├ </span><a href="#benchmarks">Benchmarks</a><br>
+        <span aria-hidden="true">├ </span><a href="#get-started">Get started</a><br>
+        <span aria-hidden="true">└ </span><a href="#related-work">Related work</a>
+      </nav>
     </section>
     <figure>
       <button type="button" aria-label="Show Cobar photograph source" aria-controls="glint-credit" aria-expanded="false">
@@ -73,7 +160,147 @@
       </button>
       <figcaption id="glint-credit" hidden><a href="https://commons.wikimedia.org/wiki/File:Boilers,_Great_Cobar_Copper_Mine_-_Cobar,_NSW,_1912_(Collection_of_Mitchell_Library,_State_Library_of_NSW).jpg" target="_blank" rel="noopener">Cobar, 1912</a></figcaption>
     </figure>
+    <div class="article-wrap">
+      <article>
+        <p><code>glint</code> is up to twice as fast as <code>golangci-lint</code> with a warm cache. Have your coding agent try it out while you read this article:</p>
+        <div class="prompt-block">
+        <pre><code id="agent-prompt"><span class="prompt-intro">Migrate the linter config in this Go project to github.com/lukasschwab/glint and assess its value for our local development and CI:</span>
+
+<span class="prompt-item">- Flag any analyzers you couldn't port automatically.</span>
+<span class="prompt-item">- A/B test glint against my prior linter. Lint several times, including interleaved semantically insignificant changes to linted files, and report glint's impact on lint timing for routine development.</span>
+<span class="prompt-item">- Skim the project git history for fixes that could have been caught by a narrowly-tailored lint rule; briefly describe the 1-3 best proposals and how to incorporate their analyzers into glint.</span></code><span class="copy-row"><button class="copy-prompt" type="button" aria-live="polite">Copy to clipboard</button></span></pre>
+        </div>
+        <div class="note-anchor">
+          <p>As I wrote<sup><a href="#fn-1" id="ref-1" aria-label="Footnote 1">1</a></sup> last year, customizable linting is one of Go's great strengths. This is truer now that coding agents simplify translating a verbal specification for a lint rule — “no passing nil loggers!” — into a reusable analyzer.</p>
+          <aside class="footnote" id="fn-1"><a class="footnote-back" href="#ref-1" aria-label="Back to footnote reference">1.</a> <a href="https://lukasschwab.me/blog/gen/bring-your-own-linter.html">Bring Your Own Linter</a></aside>
+        </div>
+        <p>How many of your AGENTS.md invectives could be linters? Why aren't they? Maybe because Go's most popular metalinter is easy to configure but not easy to extend.</p>
+        <p>That post announced <code>glint</code> as an experiment in imagining an alternate future for Go linters.</p>
+        <ul>
+          <li>What if we configured linters with Go, and used Go tools to version, update, and cache their results?</li>
+          <li>What if adding a custom analyzer — custom to an organization, or even just one project — were as easy as enabling a widely popular one?</li>
+        </ul>
+        <p>Since then, Go itself turned towards that future: the draft 1.28 release notes announce workspace-defined <code>vet</code> checks.</p>
+        <p>Now <a href="https://github.com/lukasschwab/glint"><code>glint</code> v1.0.0</a> is ready. Build on it, bring your own analyzers, and enjoy faster diagnostics for you, your remote agents, and your CI jobs.</p>
+        <h1 id="benchmarks"><a href="#benchmarks">Benchmarks</a></h1>
+        <div class="benchmark-charts">
+          <p>Because it builds on <code>vet</code>, <code>glint</code> is somewhat slower than <code>golangci-lint</code> when linting a repository for the first time with a completely cold cache. For all the lint tasks you encounter in development — re-linting with a warm cache and linting incrementally, after making changes — <code>glint</code> is meaningfully faster.</p>
+          <div class="note-anchor benchmark-note">
+            <p>We measured <code>glint</code>'s wall-time performance against a <code>golangci-lint</code> baseline in five familiar Go projects:<sup><a href="#fn-detail" id="ref-detail" aria-label="Footnote 2">2</a></sup></p>
+            <aside class="footnote" id="fn-detail"><a class="footnote-back" href="#ref-detail" aria-label="Back to footnote reference">2.</a> All measurements use <code>golangci-lint</code>'s default analyzer configuration, which <code>glint</code> offers as a fixture. Measured on a Linux VM (2 vCPUs, 4 GiB RAM).</aside>
+          </div>
+          <div class="timing-group" role="group" aria-label="Change in glint wall time vs. golangci-lint">
+          <div class="timing-table-wrap">
+            <table class="timing-table" aria-label="Change in glint wall time vs. golangci-lint">
+              <thead><tr><th scope="col">Repository</th><th scope="col">First</th><th scope="col">Warm</th><th scope="col" aria-label="Incremental">Incr.</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">spf13/cobra</th><td>+25%</td><td>−57%</td><td>−50%</td></tr>
+                <tr><th scope="row">go-chi/chi</th><td>+42%</td><td>−50%</td><td>−37%</td></tr>
+                <tr><th scope="row">gin-gonic/gin</th><td>+38%</td><td>−52%</td><td>−17%</td></tr>
+                <tr><th scope="row">prometheus/client_golang</th><td>+46%</td><td>−50%</td><td>−24%</td></tr>
+                <tr><th scope="row">grpc/grpc-go</th><td>+62%</td><td>−57%</td><td>−21%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </div>
+          <p><code>glint</code> uses less memory to run exactly the same analysis on the same codebase. Here is peak memory usage (MB), sampled at 5Hz:</p>
+          <div class="memory-table-wrap">
+            <table class="memory-table" aria-label="Peak sampled memory on first lint, in MB">
+              <colgroup><col><col class="memory-golangci"><col class="memory-glint"><col class="memory-change"></colgroup>
+              <thead><tr><th scope="col">Repository</th><th scope="col">golangci-lint</th><th scope="colgroup" colspan="2">glint</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">spf13/cobra</th><td>322</td><td>228</td><td>−29%</td></tr>
+                <tr><th scope="row">go-chi/chi</th><td>420</td><td>234</td><td>−44%</td></tr>
+                <tr><th scope="row">gin-gonic/gin</th><td>916</td><td>558</td><td>−39%</td></tr>
+                <tr><th scope="row">prometheus/client_golang</th><td>525</td><td>256</td><td>−51%</td></tr>
+                <tr><th scope="row">grpc/grpc-go</th><td>1044</td><td>314</td><td>−70%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Finally, <code>glint</code> lets you choose analyzers at compile time rather than at runtime, so you don't have to ship (and cache, and restore) linters you don't use. Even with the same set of default analyzers, <code>glint</code>'s binary is 75% smaller than <code>golangci-lint</code>:</p>
+          <div class="memory-table-wrap">
+            <table class="memory-table binary-table">
+              <caption>Binary size (MiB)</caption>
+              <colgroup><col><col class="memory-golangci"><col class="memory-glint"><col class="memory-change"></colgroup>
+              <thead><tr><th scope="col">Enabled linters</th><th scope="col">golangci-lint</th><th scope="colgroup" colspan="2">glint</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">golangci-lint defaults</th><td>50.4</td><td>12.6</td><td>−75%</td></tr>
+                <tr><th scope="row">govet</th><td>50.4</td><td>7.8</td><td>−84%</td></tr>
+                <tr><th scope="row">errcheck + ineffassign</th><td>50.4</td><td>5.7</td><td>−89%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <h1 id="get-started"><a href="#get-started">Get started</a></h1>
+        <p>To add <code>glint</code> to your project, define a Go sub-module in <code>./tools/lint</code>. This is uncommon in Go projects, but avoids unnecessary work by isolating your lint dependencies.</p>
+        <div class="code-example">
+          <aside class="file-tree" aria-label="Project files, showing main.go"><span class="file-name"><u>main.go</u></span><pre>project root
+├ Makefile
+├ go.mod
+└ tools/
+  └ lint/
+    ├ go.mod
+    ├ go.sum
+    └ <u>main.go</u></pre></aside>
+          <pre class="source-code"><code>package main
+
+import (
+	&quot;strings&quot;
+
+	&quot;github.com/lukasschwab/glint&quot;
+	&quot;github.com/lukasschwab/glint/pkg/golangci&quot;
+)
+
+func main() {
+    // This sets up golangci-lint&#x27;s defaults.
+	glint.Main(golangci.DefaultAnalyzers()...)
+}</code></pre>
+        </div>
+        <p>Add and configure analyzers in this file, rather than through a third-party YAML configuration. Because you version this linter with the rest of your source code and build it with your toolchain, you don't have to track compatibility between a third-party binary and your Go version.</p>
+        <p>For local development, I use a <code>make</code> target to rebuild <code>glint</code> when my analyzer configuration or dependencies change. <code>make lint</code> always does what you expect:</p>
+        <div class="code-example">
+          <aside class="file-tree" aria-label="Project files, showing Makefile"><span class="file-name"><u>Makefile</u></span><pre>project root
+├ <u>Makefile</u>
+├ go.mod
+└ tools/
+  └ lint/
+    ├ go.mod
+    ├ go.sum
+    └ main.go</pre></aside>
+          <pre class="source-code"><code>LINT_SOURCES := $(shell find tools/lint -type d -o -name &#x27;*.go&#x27; ! -name &#x27;*_test.go&#x27;)
+
+bin/lint: Makefile tools/lint/go.mod tools/lint/go.sum $(LINT_SOURCES)
+	go -C tools/lint build -trimpath -buildvcs=false -o ../../$@ .
+
+.PHONY: lint
+lint: bin/lint
+	$&lt; -trimpath ./...</code></pre>
+        </div>
+        <p><code>glint</code> is a library. If your project needs a different structure, define and distribute your linter as you see fit — e.g. in a standalone repository so you can share one linter configuration between many repositories.</p>
+        <p>Clone, fork, or star <code>glint</code> on GitHub: <a href="https://github.com/lukasschwab/glint"><code>lukasschwab/glint</code></a>.</p>
+        <h1 id="related-work"><a href="#related-work">Related work</a></h1>
+        <div class="note-anchor">
+          <p>Performant linting is, under the hood, largely about performant caching. If linting is slow in GitHub Actions, consider swapping <code>actions/setup-go</code> for <a href="https://github.com/cloudx-io/setup-go"><code>cloudx-io/setup-go</code></a>.<sup><a href="#fn-setup" id="ref-setup" aria-label="Footnote 3">3</a></sup></p>
+          <aside class="footnote" id="fn-setup"><a class="footnote-back" href="#ref-setup" aria-label="Back to footnote reference">3.</a> <a href="https://www.cloudx.ai/posts/setup-go">Scaling Golang CI by Replacing <code>actions/setup-go</code></a></aside>
+        </div>
+        <div class="note-anchor">
+          <p>Earlier this year I built <a href="https://github.com/lukasschwab/testinputs">testinputs</a> to flag tests that yield needlessly uncacheable results, weighing down dev cycles and CI jobs. I've explored the inner workings of Go's cache in other writing.<sup><a href="#fn-cache" id="ref-cache" aria-label="Footnote 4">4</a></sup></p>
+          <aside class="footnote" id="fn-cache"><a class="footnote-back" href="#ref-cache" aria-label="Back to footnote reference">4.</a> See <a href="https://lukasschwab.me/blog/gen/poisoning-go-cache.html">Poisoning a Go Cache</a> and <a href="https://lukasschwab.me/blog/gen/fast-counterfactuals-for-go-cache-hit-rates.html">Fast Counterfactuals for Go Cache Hit Rates</a></aside>
+        </div>
+        <p>I'm working on fast, efficient caching infrastructure for coding agents and CI runners, no matter where you want to put them. Check out <a href="https://socache.exe.xyz/">Socache</a> and email me if you want updates.</p>
+      </article>
+    </div>
   </main>
+  <script>
+  document.querySelector('.copy-prompt').addEventListener('click', async function () {
+    try {
+      await navigator.clipboard.writeText(document.querySelector('#agent-prompt').textContent);
+      this.textContent = 'Copy to clipboard ✓';
+    } catch {
+      this.textContent = 'copy failed';
+    }
+  });
+  </script>
   <script>(() => {
   const figure = document.querySelector('.glint-splash figure');
   if (!figure) return;
