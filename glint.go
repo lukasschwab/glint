@@ -36,8 +36,12 @@ func Main(analyzers ...*analysis.Analyzer) {
 
 	flag.String("glint.scope", "", "internal fix cache scope")
 
-	if hasConfigArgument(os.Args[1:]) || isUnitcheckerProtocolInvocation(os.Args[1:]) {
+	if isUnitcheckerProtocolInvocation(os.Args[1:]) {
 		unitchecker.Main(analyzers...)
+		return
+	}
+	if hasConfigArgument(os.Args[1:]) {
+		unitchecker.Main(vetxOnlyAnalyzers(analyzers, os.Args[1:])...)
 		return
 	}
 
