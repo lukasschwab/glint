@@ -23,7 +23,7 @@ func main() {
 }
 ```
 
-Add, remove, and configure analyzers in Go. See [GitHub Actions](docs/github-actions.md)
+Add, remove, and configure analyzers in Go. See [GitHub Actions](action/README.md)
 for an isolated tools module and cache-aware CI setup.
 
 ### `-fix`
@@ -106,35 +106,53 @@ func lookup(m map[string]*int, key string) {
 
 ### `vscode-go`
 
-VS Code's [`vscode-go` extension](https://github.com/golang/vscode-go) only explicitly supports three lint tools: `golangci-lint`, `revive`, and `staticcheck`. 
-
-You can use a built `glint` binary instead:
+VS Code's [`vscode-go` extension](https://github.com/golang/vscode-go) offers a
+fixed list of lint tools in its settings UI, but the `go.lintTool` setting
+accepts any executable name. Point it at a built `glint` binary:
 
 ```json
 {
     "go.lintTool": "glint",
-    "go.lintFlags": ["-stdout", "./..."]
+    "go.lintFlags": ["-stdout", "."],
+    "go.alternateTools": {
+        "glint": "/absolute/path/to/glint"
+    }
 }
 ```
 
-You need the `glint` binary available on your path, e.g. by running `go install ./cmd/glint` in this repo. VS Code may warn you your custom glint-based linter is unsupported. Who cares what they think?
+`go.lintFlags` needs the `.` package pattern: for package-scope linting the
+extension runs the linter in the saved file's directory without adding a package
+argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so
+saving a file runs `glint -stdout .` for that package. The "Go: Lint Workspace"
+command (or `"go.lintOnSave": "workspace"`) appends `./...`.
 
-If you open the Go VS Code output, saving a file should trigger a `glint` run and print the findings. For example:
+### GitHub Actions
 
-```log
-2025-03-05 19:26:58.484 [info] Running checks...
-2025-03-05 19:26:58.485 [info] Starting linting the current package at /Users/lukas/Programming/temp/fiber/middleware/etag
-2025-03-05 19:27:04.989 [info] /Users/lukas/Programming/temp/fiber/middleware/etag>Finished running tool: /Users/lukas/Programming/glint/glint -alternateTool
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag.go:57:12 unchecked error
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag.go:61:15 unchecked error
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag.go:69:15 unchecked error
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag.go:71:15 unchecked error
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag_test.go:24:66 nil passed to interface parameter
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag_test.go:40:66 nil passed to interface parameter
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag_test.go:56:66 nil passed to interface parameter
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag_test.go:72:66 nil passed to interface parameter
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag_test.go:105:51 nil passed to interface parameter
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag_test.go:159:51 nil passed to interface parameter
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag_test.go:217:51 nil passed to interface parameter
-2025-03-05 19:27:04.990 [info] /Users/lukas/Programming/temp/fiber/middleware/etag/etag_test.go:258:51 nil passed to interface parameter
+Lint with `glint` in GitHub Actions: this repository ships an action that builds
+and runs the glint module in a subdirectory of your choosing. For example, if
+your repository defines a glint module in `tools/glint`:
+
+```yaml
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/glint/go.sum
+      - name: Test local analyzers
+        run: go -C tools/glint test -trimpath ./...
+      - uses: lukasschwab/glint/action@c8137f519ffef35dc381aa56191380d9c8bcd7cd
+        with:
+          linter-directory: tools/glint
 ```
+
+If the one-size-fits-all glint action doesn't suit your needs, use your own build
+and lint steps. If the `actions/setup-go` cache proves finicky, consider
+[`cloudx-io/setup-go`](https://github.com/cloudx-io/setup-go).
