@@ -1,3 +1,4 @@
+// Command lint runs Glint's own checks through go vet.
 package main
 
 import (

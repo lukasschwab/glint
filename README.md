@@ -53,7 +53,7 @@ newer. See [Go issue #81757](https://go.dev/issue/81757).
 `glint` can apply analyzer-produced autofixes.
 
 ```console
-$ go run ./cmd/glint -fix -diff ./pkg/nolint/testdata # Show changes
+$ go run ./tools/lint -fix -diff ./pkg/nolint/testdata # Show changes
 --- ./pkg/nolint/testdata/c.go (old)
 +++ ./pkg/nolint/testdata/c.go (new)
 @@ -5,8 +5,7 @@
@@ -66,7 +66,7 @@ $ go run ./cmd/glint -fix -diff ./pkg/nolint/testdata # Show changes
         fmt.Println(x)
  
         // Simplifiable loop
-$ go run ./cmd/glint -fix ./pkg/nolint/testdata # Apply changes
+$ go run ./tools/lint -fix ./pkg/nolint/testdata # Apply changes
 ```
 
 ## Ignore diagnostics with `nolint` 
@@ -119,7 +119,7 @@ command (or `"go.lintOnSave": "workspace"`) appends `./...`.
 
 Lint with `glint` in GitHub Actions: this repository ships an action that builds
 and runs the glint module in a subdirectory of your choosing. For example, if
-your repository defines a glint module in `tools/glint`:
+your repository defines a glint module in `tools/lint`:
 
 ```yaml
 jobs:
@@ -134,12 +134,12 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: |
             go.sum
-            tools/glint/go.sum
+            tools/lint/go.sum
       - name: Test local analyzers
-        run: go -C tools/glint test -trimpath ./...
+        run: go -C tools/lint test -trimpath ./...
       - uses: lukasschwab/glint/action@<commit hash>
         with:
-          linter-directory: tools/glint
+          linter-directory: tools/lint
 ```
 
 If the one-size-fits-all glint action doesn't suit your needs, use your own build
