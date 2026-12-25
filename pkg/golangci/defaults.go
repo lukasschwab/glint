@@ -2,14 +2,12 @@
 package golangci
 
 import (
-	"slices"
-
 	"golang.org/x/tools/go/analysis"
-	"golang.org/x/tools/go/analysis/passes/inline"
-	vet "golang.org/x/tools/go/analysis/suite/vet"
 
 	"github.com/gordonklaus/ineffassign/pkg/ineffassign"
 	"github.com/kisielk/errcheck/errcheck"
+	"github.com/lukasschwab/glint/pkg/golangci/govet"
+	"github.com/lukasschwab/glint/pkg/golangci/unused"
 	honnef "honnef.co/go/tools/analysis/lint"
 	"honnef.co/go/tools/quickfix"
 	gosimple "honnef.co/go/tools/simple"
@@ -29,13 +27,14 @@ func DefaultAnalyzers() (result []*analysis.Analyzer) {
 	result = append(result, extractHonnefAnalyzers(staticcheck.Analyzers)...)
 	result = append(result, defaultStyleAnalyzers()...)
 	result = append(result, extractHonnefAnalyzers(quickfix.Analyzers)...)
-	result = append(result, unusedAnalyzer())
+	result = append(result, unused.Analyzer())
 
 	return result
 }
 
 // DefaultVetAnalyzers matches golangci-lint's modern default vet suite.
-var DefaultVetAnalyzers = append(analyzersExcept(vet.Suite, "loopclosure", "scannererr", "sqlrowserr"), inline.Analyzer)
+// For vet alone, import pkg/golangci/govet directly to avoid linking the other presets.
+var DefaultVetAnalyzers = govet.Analyzers()
 
 var golangciDisabledStyleAnalyzers = map[string]struct{}{
 	"ST1000": {},
@@ -51,16 +50,6 @@ func defaultStyleAnalyzers() []*analysis.Analyzer {
 	for _, analyzer := range stylecheck.Analyzers {
 		if _, disabled := golangciDisabledStyleAnalyzers[analyzer.Analyzer.Name]; !disabled {
 			result = append(result, analyzer.Analyzer)
-		}
-	}
-	return result
-}
-
-func analyzersExcept(analyzers []*analysis.Analyzer, excludedNames ...string) []*analysis.Analyzer {
-	var result []*analysis.Analyzer
-	for _, analyzer := range analyzers {
-		if !slices.Contains(excludedNames, analyzer.Name) {
-			result = append(result, analyzer)
 		}
 	}
 	return result

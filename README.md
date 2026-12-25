@@ -24,6 +24,16 @@ func main() {
 
 </details>
 
+For just the default vet checks, import
+`github.com/lukasschwab/glint/pkg/golangci/govet` and call
+`glint.Main(govet.Analyzers()...)`. Unlike `golangci.DefaultVetAnalyzers`,
+this avoids linking the rest of the default suite. To include unused-code
+diagnostics too, import `github.com/lukasschwab/glint/pkg/golangci/unused`:
+
+```go
+glint.Main(append(govet.Analyzers(), unused.Analyzer())...)
+```
+
 Add, remove, and configure analyzers in Go instead of YAML. See
 [action/README.md](action/README.md) for an  isolated tools module and
 cache-aware CI setup, or check out another project's [migration to

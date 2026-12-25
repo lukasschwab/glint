@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/lukasschwab/glint/internal/testfixture"
+	"github.com/lukasschwab/glint/pkg/golangci/unused"
 	"github.com/lukasschwab/glint/pkg/nolint"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
@@ -14,7 +15,7 @@ import (
 var fixtures embed.FS
 
 func TestUnused(t *testing.T) {
-	a := unusedAnalyzer()
+	a := unused.Analyzer()
 	nolint.Wrap(a)
 	analysistest.Run(t, testfixture.Dir(t, fixtures), a, "U1000")
 }

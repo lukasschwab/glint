@@ -1,4 +1,5 @@
-package golangci
+// Package unused adapts Staticcheck's U1000 for use with Glint.
+package unused
 
 import (
 	"go/token"
@@ -7,10 +8,11 @@ import (
 	"honnef.co/go/tools/unused"
 )
 
+// Analyzer returns a fresh U1000 adapter.
 // Staticcheck's U1000 returns a graph result for its driver to report.
 // Keep its name and result contract, but report through the analysis pass
 // so unitchecker and Glint's directive handling see the diagnostics.
-func unusedAnalyzer() *analysis.Analyzer {
+func Analyzer() *analysis.Analyzer {
 	a := *unused.Analyzer.Analyzer
 	run := a.Run
 	a.Run = func(pass *analysis.Pass) (any, error) {
