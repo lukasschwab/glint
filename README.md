@@ -1,14 +1,12 @@
-# glint
+# ![](./static/glimmer-adaptive.svg) glint
 
-Experimental Go-defined metalinter.
+`glint` is a Go-defined metalinter so you can [bring your own
+linter](https://lukasschwab.me/blog/gen/bring-your-own-linter.html). It aims to
+be *faster, less opinionated, and agent-friendlier* than the competition. To use
+it, add a small Go subpackage that compiles the analyzers you want into a
+standalone binary.
 
-> [!NOTE]
-> Glint supports Go 1.26.9+ on the 1.26 release line, or Go 1.27.2 and newer.
-> This also applies to the `go` command used to run vet ([Go issue #81757](https://go.dev/issue/81757)).
-
-Glint runs ordinary [`analysis.Analyzer`](https://pkg.go.dev/golang.org/x/tools/go/analysis)
-values through `go vet`, so analyzer results participate in the Go build cache.
-Add a small Go program to your project:
+<details><summary>Use <code>glint</code> as a drop-in replacement for <code>golangci-lint</code></summary>
 
 ```go
 package main
@@ -19,14 +17,38 @@ import (
 )
 
 func main() {
+	// Add any analyzers you like. This set reflects golangci-lint defaults.
 	glint.Main(golangci.DefaultAnalyzers()...)
 }
 ```
 
-Add, remove, and configure analyzers in Go. See [GitHub Actions](action/README.md)
-for an isolated tools module and cache-aware CI setup.
+</details>
 
-### `-fix`
+Add, remove, and configure analyzers in Go instead of YAML. See
+[action/README.md](action/README.md) for an  isolated tools module and
+cache-aware CI setup, or check out another project's [migration to
+`glint`](https://github.com/lukasschwab/tiir/commit/23d663332b1a7ae2ba5d7531fff6a662606a585d).
+
+Ask a coding agent to migrate your project to `glint`, then ask it to add that
+custom lint rule you've always wanted:
+
+```markdown
+Migrate the linter config in this Go project to github.com/lukasschwab/glint and
+assess its value for our local development and CI:
+
+- Flag any analyzers you couldn't port automatically.
+- A/B test glint against my prior linter. Lint several times, including
+  interleaved semantically insignificant changes to linted files, and report
+  glint's impact on lint timing for routine development.
+- Skim the project git history for fixes that could have been caught by a
+  narrowly-tailored lint rule; briefly describe the 1-3 best proposals and how
+  to incorporate their analyzers into glint.
+```
+
+Note: `glint` supports Go 1.26.9+ on the 1.26 release line, or Go 1.27.2 and
+newer. See [Go issue #81757](https://go.dev/issue/81757).
+
+## Auto-fix with `-fix`
 
 `glint` can apply analyzer-produced autofixes.
 
@@ -47,38 +69,21 @@ $ go run ./cmd/glint -fix -diff ./pkg/nolint/testdata # Show changes
 $ go run ./cmd/glint -fix ./pkg/nolint/testdata # Apply changes
 ```
 
-### `nolint` directives
+## Ignore diagnostics with `nolint` 
 
 `nolint` directives suppress diagnostics from named analyzers. They filter
 reported diagnostics (and therefore their suggested fixes) after the analyzer
-has run: files remain analyzer inputs, and results and facts are preserved.
-They do not avoid analyzer work or fact production.
+runs. They do not avoid analyzer work or fact production.
 
-The grammar is `//nolint:analyzer[, analyzer...] [// explanation]`.
-Whitespace around analyzer names is accepted. A name must exactly match an
-analyzer; unknown or malformed names are silent no-ops for now.
+`glint`'s nolint grammar is `//nolint:analyzer[, analyzer...] [// explanation]`.
+Names in nolint directives must exactly match an analyzer, but whitespace around
+names is ignored.
 
-Ordinary GolangCI-compatible directives infer scope from their placement. A
-directive starts with the physical lines occupied by its comment group. A
-leading comment group also covers an AST node when the group ends immediately
-before the node and both start in the same column. Consequently:
-
-- A directive after source code covers only that physical line.
+- A directive on the same line as source code covers only that line.
 - A directive before a function, declaration, or statement covers that node's
   token range, including nested code.
 - A directive before a standalone `{ ... }` block covers that block.
 - A directive immediately before the `package` clause covers the file.
-- A blank line or different indentation prevents attachment. The directive
-  then covers only its own comment lines, which usually suppresses nothing.
-
-Any matching line or node range suppresses the diagnostic. Directives never
-apply to another analyzer. Diagnostics without a valid primary position are
-never suppressed, because Glint cannot reliably associate them with source
-text.
-
-You shouldn't be using them anyway.
-
-For example, exempt a file from `nilinterface` linting:
 
 ```go
 //nolint:nilinterface
@@ -104,29 +109,13 @@ func lookup(m map[string]*int, key string) {
 }
 ```
 
-### `vscode-go`
-
-VS Code's [`vscode-go` extension](https://github.com/golang/vscode-go) offers a
-fixed list of lint tools in its settings UI, but the `go.lintTool` setting
-accepts any executable name. Point it at a built `glint` binary:
-
-```json
-{
-    "go.lintTool": "glint",
-    "go.lintFlags": ["-stdout", "."],
-    "go.alternateTools": {
-        "glint": "/absolute/path/to/glint"
-    }
-}
-```
-
 `go.lintFlags` needs the `.` package pattern: for package-scope linting the
 extension runs the linter in the saved file's directory without adding a package
 argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so
 saving a file runs `glint -stdout .` for that package. The "Go: Lint Workspace"
 command (or `"go.lintOnSave": "workspace"`) appends `./...`.
 
-### GitHub Actions
+## Lint in GitHub Actions
 
 Lint with `glint` in GitHub Actions: this repository ships an action that builds
 and runs the glint module in a subdirectory of your choosing. For example, if
@@ -148,7 +137,7 @@ jobs:
             tools/glint/go.sum
       - name: Test local analyzers
         run: go -C tools/glint test -trimpath ./...
-      - uses: lukasschwab/glint/action@c8137f519ffef35dc381aa56191380d9c8bcd7cd
+      - uses: lukasschwab/glint/action@<commit hash>
         with:
           linter-directory: tools/glint
 ```
@@ -156,3 +145,20 @@ jobs:
 If the one-size-fits-all glint action doesn't suit your needs, use your own build
 and lint steps. If the `actions/setup-go` cache proves finicky, consider
 [`cloudx-io/setup-go`](https://github.com/cloudx-io/setup-go).
+
+## Lint with `vscode-go`
+
+VS Code's [`vscode-go` extension](https://github.com/golang/vscode-go) offers a
+fixed list of lint tools in its settings UI, but the `go.lintTool` setting
+accepts any executable name. Point it at a built `glint` binary:
+
+```json
+{
+    "go.lintTool": "glint",
+    "go.lintFlags": ["-stdout", "."],
+    "go.alternateTools": {
+        "glint": "/absolute/path/to/glint"
+    }
+}
+```
+
