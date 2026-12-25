@@ -11,13 +11,13 @@ An isolated module keeps analyzer dependencies out of the application's
 `go.mod`:
 
 ```text
-tools/glint/
+tools/lint/
 ├── go.mod
 ├── go.sum
 └── main.go
 ```
 
-For example, `tools/glint/main.go` can start from Glint's approximation of
+For example, `tools/lint/main.go` can start from Glint's approximation of
 golangci-lint's defaults and add repository-specific analyzers:
 
 ```go
@@ -39,7 +39,7 @@ func main() {
 }
 ```
 
-Run `go mod tidy` in `tools/glint` after adding analyzers. Prefer their public
+Run `go mod tidy` in `tools/lint` after adding analyzers. Prefer their public
 `analysis.Analyzer` APIs and configure them in Go; analyzers that only expose a
 golangci-lint integration may need an adapter.
 
@@ -62,10 +62,10 @@ steps:
       go-version-file: go.mod
       cache-dependency-path: |
         go.sum
-        tools/glint/go.sum
+        tools/lint/go.sum
   - uses: lukasschwab/glint/action@<commit-sha>
     with:
-      linter-directory: tools/glint
+      linter-directory: tools/lint
       arguments: |
         -test
         -tags=devauth
