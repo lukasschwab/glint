@@ -30,7 +30,7 @@ func TestCancellationTerminatesSubprocessTree(t *testing.T) {
 	// Reuse one module and cache across repeated launch/cancel cycles, as an
 	// editor session would.
 	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
-		for cycle := 0; cycle < 3; cycle++ {
+		for cycle := range 3 {
 			t.Run(fmt.Sprintf("%s/cycle%d", sig, cycle), func(t *testing.T) {
 				stdout, stderr := cancelRun(t, binary, module, cache, sig)
 				if stdout != "" || stderr != "" {
@@ -148,7 +148,7 @@ func waitForSlowProcess(t *testing.T, marker, pkg string) []int {
 			t.Fatalf("read marker: %v", err)
 		}
 		var pids []int
-		for _, line := range strings.Split(strings.TrimSpace(string(content)), "\n") {
+		for line := range strings.SplitSeq(strings.TrimSpace(string(content)), "\n") {
 			fields := strings.Fields(line)
 			if len(fields) != 2 || fields[1] != pkg {
 				continue

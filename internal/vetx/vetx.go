@@ -4,6 +4,7 @@ package vetx
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
@@ -16,9 +17,9 @@ import (
 // unchanged.
 func Analyzers(analyzers []*analysis.Analyzer, args []string) []*analysis.Analyzer {
 	config := ""
-	for i := len(args) - 1; i >= 0; i-- {
-		if !strings.HasPrefix(args[i], "-") && strings.HasSuffix(args[i], ".cfg") {
-			config = args[i]
+	for _, arg := range slices.Backward(args) {
+		if !strings.HasPrefix(arg, "-") && strings.HasSuffix(arg, ".cfg") {
+			config = arg
 			break
 		}
 	}
