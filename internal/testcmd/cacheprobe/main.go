@@ -55,7 +55,7 @@ var analyzer = &analysis.Analyzer{
 					return true
 				}
 				diagnostic.SuggestedFixes = []analysis.SuggestedFix{{
-					Message: "replace benchmark literal",
+					Message: "replace probe literal",
 					TextEdits: []analysis.TextEdit{{
 						Pos:     literal.Pos(),
 						End:     literal.End(),
@@ -71,15 +71,5 @@ var analyzer = &analysis.Analyzer{
 }
 
 func main() {
-	// Both the old wrapper and the inner unitchecker receive a .cfg file.
-	if dir := os.Getenv("CACHEPROBE_PROCESSES"); dir != "" && filepath.Ext(os.Args[len(os.Args)-1]) == ".cfg" {
-		f, err := os.CreateTemp(dir, "*.cfg")
-		if err != nil {
-			panic(err)
-		}
-		if err := f.Close(); err != nil {
-			panic(err)
-		}
-	}
 	glint.Main(analyzer)
 }
