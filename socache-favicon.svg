@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="black" shape-rendering="crispEdges">
+  <title>socache — Sweep</title>
+  <style>@media (prefers-reduced-motion:reduce){path{opacity:1!important}}</style>
+  <path d="M4 1h2v2h-2zM1 4h2v2h-2z">
+    <animate attributeName="opacity" calcMode="discrete" dur="2255ms"
+      keyTimes="0;0.21286031;0.26829268;1" values="1;0;1;1" repeatCount="indefinite"/>
+  </path>
+  <path d="M7 1h2v2h-2zM4 4h2v2h-2zM1 7h2v2h-2z">
+    <animate attributeName="opacity" calcMode="discrete" dur="2255ms"
+      keyTimes="0;0.26829268;0.32372506;1" values="1;0;1;1" repeatCount="indefinite"/>
+  </path>
+  <path d="M10 1h2v2h-2zM7 4h2v2h-2zM4 7h2v2h-2zM1 10h2v2h-2z">
+    <animate attributeName="opacity" calcMode="discrete" dur="2255ms"
+      keyTimes="0;0.32372506;0.37915743;1" values="1;0;1;1" repeatCount="indefinite"/>
+  </path>
+  <path d="M10 4h2v2h-2zM7 7h2v2h-2zM4 10h2v2h-2z">
+    <animate attributeName="opacity" calcMode="discrete" dur="2255ms"
+      keyTimes="0;0.37915743;0.43458980;1" values="1;0;1;1" repeatCount="indefinite"/>
+  </path>
+  <path d="M13 4h2v2h-2zM10 7h2v2h-2zM7 10h2v2h-2zM4 13h2v2h-2z">
+    <animate attributeName="opacity" calcMode="discrete" dur="2255ms"
+      keyTimes="0;0.43458980;0.49002217;1" values="1;0;1;1" repeatCount="indefinite"/>
+  </path>
+  <path d="M13 7h2v2h-2zM10 10h2v2h-2zM7 13h2v2h-2z">
+    <animate attributeName="opacity" calcMode="discrete" dur="2255ms"
+      keyTimes="0;0.49002217;0.54545455;1" values="1;0;1;1" repeatCount="indefinite"/>
+  </path>
+  <path d="M13 10h2v2h-2zM10 13h2v2h-2z">
+    <animate attributeName="opacity" calcMode="discrete" dur="2255ms"
+      keyTimes="0;0.54545455;0.60088692;1" values="1;0;1;1" repeatCount="indefinite"/>
+  </path>
+</svg>

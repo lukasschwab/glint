@@ -54,6 +54,8 @@
   height: auto;
   aspect-ratio: 1;
 }
+.glint-splash img.socache-icon { display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em; margin-right: 0.2em; }
+.glint-splash a:hover .socache-icon { filter: invert(1); }
 .glint-splash canvas { image-rendering: pixelated; }
 .glint-splash [hidden] { display: none; }
 .glint-splash figcaption { position: absolute; inset: 16px auto auto 16px; max-width: calc(100% - 32px); line-height: 1.25; }
@@ -287,7 +289,7 @@ lint: bin/lint
           <p>Earlier this year I built <a href="https://github.com/lukasschwab/testinputs">testinputs</a> to flag tests that yield needlessly uncacheable results, weighing down dev cycles and CI jobs. I've explored the inner workings of Go's cache in other writing.<sup><a href="#fn-cache" id="ref-cache" aria-label="Footnote 4">4</a></sup></p>
           <aside class="footnote" id="fn-cache"><a class="footnote-back" href="#ref-cache" aria-label="Back to footnote reference">4.</a> See <a href="https://lukasschwab.me/blog/gen/poisoning-go-cache.html">Poisoning a Go Cache</a> and <a href="https://lukasschwab.me/blog/gen/fast-counterfactuals-for-go-cache-hit-rates.html">Fast Counterfactuals for Go Cache Hit Rates</a></aside>
         </div>
-        <p>I'm working on fast, efficient caching infrastructure for coding agents and CI runners, no matter where you want to put them. Check out <a href="https://socache.exe.xyz/">Socache</a> and email me if you want updates.</p>
+        <p>I'm working on fast, efficient caching infrastructure for coding agents and CI runners, no matter where you want to put them. Check out <a href="https://socache.exe.xyz/"><img class="socache-icon" src="socache-favicon.svg" alt="">Socache</a> and email me if you want updates.</p>
       </article>
     </div>
   </main>
