@@ -20,7 +20,6 @@ import (
 
 // DefaultAnalyzers run by golangci-lint when no config is provided; see
 // https://golangci-lint.run/usage/linters/#enabled-by-default
-// Staticcheck uses compiled-in defaults rather than staticcheck.conf files.
 func DefaultAnalyzers() (result []*analysis.Analyzer) {
 	// Staticcheck shares a configuration analyzer across its checks. Avoid
 	// filesystem reads that bypass the Go analysis cache.
