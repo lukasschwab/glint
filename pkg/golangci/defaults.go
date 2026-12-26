@@ -11,6 +11,7 @@ import (
 	"github.com/gordonklaus/ineffassign/pkg/ineffassign"
 	"github.com/kisielk/errcheck/errcheck"
 	honnef "honnef.co/go/tools/analysis/lint"
+	scconfig "honnef.co/go/tools/config"
 	"honnef.co/go/tools/quickfix"
 	gosimple "honnef.co/go/tools/simple"
 	"honnef.co/go/tools/staticcheck"
@@ -20,6 +21,13 @@ import (
 // DefaultAnalyzers run by golangci-lint when no config is provided; see
 // https://golangci-lint.run/usage/linters/#enabled-by-default
 func DefaultAnalyzers() (result []*analysis.Analyzer) {
+	// Staticcheck shares a configuration analyzer across its checks. Avoid
+	// filesystem reads that bypass the Go analysis cache.
+	scconfig.Analyzer.Run = func(*analysis.Pass) (any, error) {
+		cfg := scconfig.DefaultConfig
+		return &cfg, nil
+	}
+
 	// errcheck.Analyzer applies its version's default exclusions itself.
 	result = append(result, errcheck.Analyzer)
 

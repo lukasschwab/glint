@@ -23,6 +23,10 @@ func main() {
 
 </details>
 
+The default suite uses Staticcheck’s built-in configuration and ignores
+`staticcheck.conf` files, so external configuration cannot silently change
+cached analysis results.
+
 Add, remove, and configure analyzers in Go instead of YAML. See
 [action/README.md](action/README.md) for an  isolated tools module and
 cache-aware CI setup, or check out another project's [migration to
