@@ -1,4 +1,4 @@
-package glint
+package vetx
 
 import (
 	"flag"
@@ -13,7 +13,7 @@ type vetxFact struct{}
 
 func (*vetxFact) AFact() {}
 
-func TestVetxOnlyAnalyzersPreservesProducersAndFlags(t *testing.T) {
+func TestAnalyzersPreservesProducersAndFlags(t *testing.T) {
 	prereq := &analysis.Analyzer{Name: "prereq", Doc: "prerequisite", Run: func(*analysis.Pass) (any, error) { return nil, nil }}
 	producer := &analysis.Analyzer{
 		Name:      "producer",
@@ -41,7 +41,7 @@ func TestVetxOnlyAnalyzersPreservesProducersAndFlags(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte(`{"VetxOnly":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got := vetxOnlyAnalyzers(original, []string{"-json", cfg})
+	got := Analyzers(original, []string{"-json", cfg})
 	if len(got) != len(original) {
 		t.Fatalf("got %d analyzers, want %d", len(got), len(original))
 	}
@@ -84,7 +84,7 @@ func TestVetxOnlyAnalyzersPreservesProducersAndFlags(t *testing.T) {
 		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		unchanged := vetxOnlyAnalyzers(original, []string{path})
+		unchanged := Analyzers(original, []string{path})
 		if len(unchanged) != len(original) {
 			t.Fatalf("%s: got %d analyzers, want %d", name, len(unchanged), len(original))
 		}
@@ -94,7 +94,7 @@ func TestVetxOnlyAnalyzersPreservesProducersAndFlags(t *testing.T) {
 			}
 		}
 	}
-	if unchanged := vetxOnlyAnalyzers(original, []string{"-flags"}); len(unchanged) != len(original) || unchanged[1] != root {
+	if unchanged := Analyzers(original, []string{"-flags"}); len(unchanged) != len(original) || unchanged[1] != root {
 		t.Fatal("protocol invocation was filtered")
 	}
 }

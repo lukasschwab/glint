@@ -1,4 +1,5 @@
-package glint
+// Package vetx adapts analyzers for fact-only unitchecker runs.
+package vetx
 
 import (
 	"encoding/json"
@@ -8,12 +9,12 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// vetxOnlyAnalyzers returns the analyzer roots to run for a unitchecker
+// Analyzers returns the analyzer roots to run for a unitchecker
 // configuration. In VetxOnly mode only exported facts matter, so diagnostic
 // roots run only the fact-producing analyzers reachable from them and keep
 // their flags without running their own analysis. The input graph is left
 // unchanged.
-func vetxOnlyAnalyzers(analyzers []*analysis.Analyzer, args []string) []*analysis.Analyzer {
+func Analyzers(analyzers []*analysis.Analyzer, args []string) []*analysis.Analyzer {
 	config := ""
 	for i := len(args) - 1; i >= 0; i-- {
 		if !strings.HasPrefix(args[i], "-") && strings.HasSuffix(args[i], ".cfg") {

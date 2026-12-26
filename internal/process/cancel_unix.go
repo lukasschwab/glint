@@ -1,6 +1,6 @@
 //go:build unix
 
-package glint
+package process
 
 import (
 	"os"
