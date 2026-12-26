@@ -40,7 +40,7 @@ func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 	} {
 		check.In(t, name, names)
 	}
-	for _, name := range []string{"ST1000", "ST1003", "ST1016", "ST1020", "ST1021", "ST1022"} {
+	for name := range golangciDisabledStyleAnalyzers {
 		check.NotIn(t, name, names)
 	}
 	for _, name := range []string{"loopclosure", "scannererr", "sqlrowserr", "SA5011"} {

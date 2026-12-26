@@ -23,10 +23,9 @@ func main() {
 
 </details>
 
-The default suite compiles Staticcheck settings into the linter binary and ignores
-`staticcheck.conf` files, so external configuration cannot silently change analysis results. See the
-[Staticcheck adapter](https://github.com/fillmore-labs/vetconfig-adapters/tree/main/staticcheck)
-for configuring checks in Go.
+The default suite uses Staticcheck’s built-in configuration and ignores
+`staticcheck.conf` files, so external configuration cannot silently change
+cached analysis results.
 
 Add, remove, and configure analyzers in Go instead of YAML. See
 [action/README.md](action/README.md) for an  isolated tools module and
