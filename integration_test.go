@@ -183,12 +183,10 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		results := make(chan result, 2)
 		var wait sync.WaitGroup
 		for _, directory := range []string{first, second} {
-			wait.Add(1)
-			go func() {
-				defer wait.Done()
+			wait.Go(func() {
 				output, err := executeProbe(binary, directory, cache, "./...")
 				results <- result{directory: directory, output: output, err: err}
-			}()
+			})
 		}
 		wait.Wait()
 		close(results)

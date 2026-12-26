@@ -86,7 +86,7 @@ type userOptions struct {
 
 func parseUserOptions(args []string) (userOptions, error) {
 	var options userOptions
-	for index := 0; index < len(args); index++ {
+	for index := range args {
 		arg := args[index]
 		switch {
 		case arg == "-stdout":
@@ -239,8 +239,7 @@ func runUserCommand(args []string) int {
 	}
 
 	if runErr != nil {
-		var exitError *exec.ExitError
-		if errors.As(runErr, &exitError) {
+		if exitError, ok := errors.AsType[*exec.ExitError](runErr); ok {
 			return exitError.ExitCode()
 		}
 		fmt.Fprintf(os.Stderr, "glint: run go vet: %v\n", runErr)

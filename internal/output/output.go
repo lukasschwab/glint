@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"sort"
 )
 
@@ -37,9 +38,7 @@ func decodeJSONTrees(data []byte) (jsonTree, error) {
 			if merged[packageID] == nil {
 				merged[packageID] = make(map[string]json.RawMessage)
 			}
-			for analyzer, result := range analyses {
-				merged[packageID][analyzer] = result
-			}
+			maps.Copy(merged[packageID], analyses)
 		}
 	}
 	return merged, nil
