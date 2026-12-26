@@ -7,6 +7,7 @@ import (
 
 	"github.com/lukasschwab/glint/internal/testfixture"
 	"github.com/lukasschwab/glint/pkg/nolint"
+	"github.com/peterldowns/testy/assert"
 	"github.com/peterldowns/testy/check"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
@@ -39,10 +40,32 @@ func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 	} {
 		check.In(t, name, names)
 	}
-	for name := range golangciDisabledStyleAnalyzers {
+	for _, name := range []string{"ST1000", "ST1003", "ST1016", "ST1020", "ST1021", "ST1022"} {
 		check.NotIn(t, name, names)
 	}
 	for _, name := range []string{"loopclosure", "scannererr", "sqlrowserr", "SA5011"} {
 		check.NotIn(t, name, names)
 	}
+}
+
+// A config outside the analyzed package must not change diagnostics or introduce
+// inputs invisible to Go's analysis cache.
+func TestStaticcheckIgnoresConfigFiles(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"staticcheck.conf": `dot_import_whitelist = ["fmt"]`,
+		"example/example.go": `package example
+import . "fmt" // want "should not use dot imports"
+func Hello() { Println("hello") }
+`,
+		"example/staticcheck.conf": `dot_import_whitelist = ["fmt"]`,
+	})
+	assert.NoError(t, err)
+	t.Cleanup(cleanup)
+	for _, a := range DefaultAnalyzers() {
+		if a.Name == "ST1001" {
+			analysistest.Run(t, dir, a, "example")
+			return
+		}
+	}
+	t.Fatal("ST1001 missing from default analyzers")
 }
