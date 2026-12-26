@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="black" shape-rendering="crispEdges">
   <title>socache — Sweep</title>
-  <style>@media (prefers-reduced-motion:reduce){path{opacity:1!important}}</style>
+  <style>
+    @media (prefers-color-scheme:dark){svg{fill:white}}
+    @media (prefers-reduced-motion:reduce){path{opacity:1!important}}
+  </style>
   <path d="M4 1h2v2h-2zM1 4h2v2h-2z">
     <animate attributeName="opacity" calcMode="discrete" dur="2255ms"
       keyTimes="0;0.21286031;0.26829268;1" values="1;0;1;1" repeatCount="indefinite"/>
