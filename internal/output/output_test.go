@@ -3,15 +3,15 @@ package output
 import (
 	"strings"
 	"testing"
+
+	"github.com/peterldowns/testy/assert"
 )
 
 func TestMergeAndFormatJSON(t *testing.T) {
 	data := []byte(`{"p":{"b":[],"a":{"error":"obsolete"}}}
 		{"p":{"a":[]}}`)
 	got, err := MergeAndFormatJSON(data)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	const want = `{
 	"p": {
 		"a": [],
@@ -19,9 +19,7 @@ func TestMergeAndFormatJSON(t *testing.T) {
 	}
 }
 `
-	if string(got) != want {
-		t.Fatalf("merged JSON = %q, want %q", got, want)
-	}
+	assert.Equal(t, want, string(got))
 }
 
 func TestPrintTextOutput(t *testing.T) {
@@ -33,14 +31,9 @@ func TestPrintTextOutput(t *testing.T) {
 		]}}`)
 	var out strings.Builder
 	diagnostics, failures, err := PrintTextOutput(&out, data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if diagnostics != 4 || failures != 1 {
-		t.Fatalf("got %d diagnostics and %d analysis errors, want 4 and 1", diagnostics, failures)
-	}
+	assert.NoError(t, err)
+	assert.Equal(t, 4, diagnostics)
+	assert.Equal(t, 1, failures)
 	const want = "a.go:1: first\nb.go:3: \tsee here\na.go:1: second\na.go:2: third\na.go:1: last\nq: a: failed\n"
-	if out.String() != want {
-		t.Fatalf("text output = %q, want %q", out.String(), want)
-	}
+	assert.Equal(t, want, out.String())
 }

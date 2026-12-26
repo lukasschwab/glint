@@ -4,33 +4,25 @@ import (
 	"go/types"
 	"testing"
 
+	"github.com/peterldowns/testy/assert"
+	"github.com/peterldowns/testy/check"
 	"golang.org/x/tools/go/analysis"
 )
 
 func TestNewMatchesGolangCIPrerequisites(t *testing.T) {
 	analyzer := New("github.com/example/project")
-	wantRequires := map[string]bool{
-		"buildssa": false,
-		"ctrlflow": false,
-		"inspect":  false,
-	}
+	var requires []string
 	for _, required := range analyzer.Requires {
-		if _, ok := wantRequires[required.Name]; ok {
-			wantRequires[required.Name] = true
-		}
+		requires = append(requires, required.Name)
 	}
-	for name, seen := range wantRequires {
-		if !seen {
-			t.Errorf("contextcheck does not require %s", name)
-		}
-	}
-	if len(analyzer.FactTypes) == 0 {
-		t.Error("contextcheck does not export facts")
-	}
-	if _, err := analyzer.Run(&analysis.Pass{
+	check.In(t, "buildssa", requires)
+	check.In(t, "ctrlflow", requires)
+	check.In(t, "inspect", requires)
+	check.GreaterThan(t, len(analyzer.FactTypes), 0)
+
+	_, err := analyzer.Run(&analysis.Pass{
 		Analyzer: analyzer,
 		Pkg:      types.NewPackage("example.com/external", "external"),
-	}); err != nil {
-		t.Fatalf("skip external package: %v", err)
-	}
+	})
+	assert.NoError(t, err)
 }

@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"testing"
 
+	"github.com/peterldowns/testy/assert"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -41,22 +42,15 @@ package example
 		},
 	}
 	result, err := analyzer.Run(pass)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result != 2 {
-		t.Fatalf("result = %v, want both analyzer inputs", result)
-	}
-	if len(reported) != 1 || reported[0].Pos != ordinary.Pos() {
-		t.Fatalf("reported diagnostics = %#v, want only ordinary.go", reported)
-	}
+	assert.NoError(t, err)
+	assert.Equal(t, 2, result)
+	assert.Equal(t, 1, len(reported))
+	assert.Equal(t, ordinary.Pos(), reported[0].Pos)
 }
 
 func parseFile(t *testing.T, fset *token.FileSet, name, source string) *ast.File {
 	t.Helper()
 	file, err := parser.ParseFile(fset, name, source, parser.ParseComments)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	return file
 }

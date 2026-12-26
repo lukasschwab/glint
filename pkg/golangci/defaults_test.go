@@ -7,6 +7,7 @@ import (
 
 	"github.com/lukasschwab/glint/internal/testfixture"
 	"github.com/lukasschwab/glint/pkg/nolint"
+	"github.com/peterldowns/testy/check"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
@@ -20,44 +21,28 @@ func TestUnused(t *testing.T) {
 }
 
 func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
-	want := map[string]bool{
-		"hostport":  true,
-		"waitgroup": true,
-		"inline":    true,
-		"SA9010":    true,
+	var names []string
+	for _, analyzer := range DefaultAnalyzers() {
+		check.NotIn(t, analyzer.Name, names)
+		names = append(names, analyzer.Name)
+	}
+
+	for _, name := range []string{"hostport", "waitgroup", "inline", "SA9010"} {
+		check.In(t, name, names)
 	}
 	for i := 1; i <= 12; i++ {
-		want[fmt.Sprintf("QF%04d", 1000+i)] = true
+		check.In(t, fmt.Sprintf("QF%04d", 1000+i), names)
 	}
 	for _, name := range []string{
 		"ST1001", "ST1005", "ST1006", "ST1008", "ST1011", "ST1012",
 		"ST1013", "ST1015", "ST1017", "ST1018", "ST1019", "ST1023",
 	} {
-		want[name] = true
-	}
-
-	seen := make(map[string]bool)
-	for _, analyzer := range DefaultAnalyzers() {
-		if seen[analyzer.Name] {
-			t.Errorf("duplicate analyzer %q", analyzer.Name)
-		}
-		seen[analyzer.Name] = true
-	}
-
-	for name := range want {
-		if !seen[name] {
-			t.Errorf("default analyzers do not include %q", name)
-		}
+		check.In(t, name, names)
 	}
 	for name := range golangciDisabledStyleAnalyzers {
-		if seen[name] {
-			t.Errorf("default analyzers unexpectedly include %q", name)
-		}
+		check.NotIn(t, name, names)
 	}
 	for _, name := range []string{"loopclosure", "scannererr", "sqlrowserr", "SA5011"} {
-		if seen[name] {
-			t.Errorf("default analyzers unexpectedly include %q", name)
-		}
+		check.NotIn(t, name, names)
 	}
-
 }
