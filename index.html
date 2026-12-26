@@ -3,11 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>glint is a Go-defined metalinter.</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
   <script data-goatcounter="https://lukasschwab.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
-  <style>.glint-page { margin: 0; background: white; }
+  <style>
+:root {
+  color-scheme: light dark;
+  --fg: black;
+  --bg: white;
+  --code-bg: #f4f4f4;
+  --row-hover: #f9f9f9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: white;
+    --bg: black;
+    --code-bg: #0b0b0b;
+    --row-hover: #060606;
+  }
+}
+.glint-page { margin: 0; background: var(--bg); color: var(--fg); }
 .glint-splash {
   --gutter: 40px;
   --unit: 240px;
@@ -16,8 +34,6 @@
   align-items: start;
   gap: var(--gutter);
   padding: var(--gutter);
-  background: white;
-  color: black;
   font: 16px/1.5 'Berkeley Mono', 'Berkeley Mono Trial', Menlo, monospace;
   font-variant-ligatures: none;
 }
@@ -30,7 +46,7 @@
 .glint-splash p + p { margin-top: 1.5em; }
 .glint-splash a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
 .glint-splash a[href^="mailto:"] { text-decoration: none; }
-.glint-splash a:hover { background: black; color: white; }
+.glint-splash a:hover { background: var(--fg); color: var(--bg); }
 .glint-splash :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .glint-splash figure {
   order: -1;
@@ -45,7 +61,7 @@
   padding: 0;
   border: 0;
   background: black;
-  color: black;
+  color: inherit;
   cursor: crosshair;
 }
 .glint-splash img, .glint-splash canvas {
@@ -59,7 +75,7 @@
 .glint-splash canvas { image-rendering: pixelated; }
 .glint-splash [hidden] { display: none; }
 .glint-splash figcaption { position: absolute; inset: 16px auto auto 16px; max-width: calc(100% - 32px); line-height: 1.25; }
-.glint-splash figcaption a { display: block; padding: 6px 10px; background: white; border: 1px solid black; }
+.glint-splash figcaption a { display: block; padding: 6px 10px; background: var(--bg); border: 1px solid var(--fg); }
 .glint-splash .intro { order: 0; }
 .glint-splash .toc { margin-top: 1.5em; }
 .glint-splash .toc time { display: inline; }
@@ -94,13 +110,13 @@
 .glint-splash .timing-table th:nth-child(4) { width: calc(5ch + 2em); }
 .glint-splash .timing-table tbody th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .glint-splash .timing-table thead { border-bottom: 1px solid currentColor; }
-.glint-splash .timing-table tbody tr:hover { background: #f9f9f9; }
+.glint-splash .timing-table tbody tr:hover { background: var(--row-hover); }
 
 .glint-splash .benchmark-charts p { max-width: calc(2 * var(--unit)); }
 .glint-splash .prompt-block { width: min(calc(3 * var(--unit)), calc(100vw - 2 * var(--gutter))); margin-bottom: 1.5em; }
 .glint-splash article ul { padding-left: 1.5em; }
 .glint-splash article h1 { font-size: 1em; font-weight: normal; margin: 2em 0 1em; }
-.glint-splash article pre { white-space: pre-line; overflow-wrap: anywhere; font: inherit; font-size: 14px; background: #f4f4f4; padding: 1em; margin-bottom: 0; }
+.glint-splash article pre { white-space: pre-line; overflow-wrap: anywhere; font: inherit; font-size: 14px; background: var(--code-bg); padding: 1em; margin-bottom: 0; }
 .glint-splash article code { font: inherit; }
 .glint-splash #agent-prompt { white-space: normal; }
 .glint-splash #agent-prompt span { display: block; }
@@ -109,7 +125,7 @@
 .glint-splash .copy-row { display: block; text-align: left; margin: 1.5em 0 0; }
 .glint-splash .footnote { font-size: .875em; }
 .glint-splash .copy-prompt { display: inline; width: auto; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
-.glint-splash .copy-prompt:hover { background: black; color: white; }
+.glint-splash .copy-prompt:hover { background: var(--fg); color: var(--bg); }
 .glint-splash .code-example { width: min(calc(3 * var(--unit)), calc(100vw - 2 * var(--gutter))); display: grid; grid-template-columns: minmax(0, calc(2 * var(--unit))) minmax(0, calc(var(--unit) - var(--gutter))); gap: var(--gutter); align-items: start; margin: 0 0 1.5em; }
 .glint-splash article .code-example pre { white-space: pre; overflow-x: auto; overflow-wrap: normal; font: 14px/1.5 Menlo, monospace; margin: 0; }
 .glint-splash .code-example .file-tree { grid-column: 2; grid-row: 1; font-size: .875em; }
