@@ -1,4 +1,5 @@
-package glint
+// Package output merges and formats JSON results from analysis runs.
+package output
 
 import (
 	"bytes"
@@ -44,7 +45,9 @@ func decodeJSONTrees(data []byte) (jsonTree, error) {
 	return merged, nil
 }
 
-func mergeAndFormatJSON(data []byte) ([]byte, error) {
+// MergeAndFormatJSON combines successive JSON trees into one indented tree.
+// For each package and analyzer, the last result wins.
+func MergeAndFormatJSON(data []byte) ([]byte, error) {
 	tree, err := decodeJSONTrees(data)
 	if err != nil {
 		return nil, err
@@ -56,7 +59,9 @@ func mergeAndFormatJSON(data []byte) ([]byte, error) {
 	return append(formatted, '\n'), nil
 }
 
-func printTextOutput(writer io.Writer, data []byte) (diagnostics, analysisErrors int, _ error) {
+// PrintTextOutput writes the merged results in deterministic order and returns
+// separate counts of diagnostics and analysis errors.
+func PrintTextOutput(writer io.Writer, data []byte) (diagnostics, analysisErrors int, _ error) {
 	tree, err := decodeJSONTrees(data)
 	if err != nil {
 		return 0, 0, err

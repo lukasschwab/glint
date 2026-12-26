@@ -10,13 +10,13 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
-	"time"
 
+	outputfmt "github.com/lukasschwab/glint/internal/output"
+	"github.com/lukasschwab/glint/internal/process"
+	"github.com/lukasschwab/glint/internal/vetx"
 	"github.com/lukasschwab/glint/pkg/nolint"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/unitchecker"
@@ -44,7 +44,7 @@ func Main(analyzers ...*analysis.Analyzer) {
 		return
 	}
 	if hasConfigArgument(os.Args[1:]) {
-		unitchecker.Main(vetxOnlyAnalyzers(analyzers, os.Args[1:])...)
+		unitchecker.Main(vetx.Analyzers(analyzers, os.Args[1:])...)
 		return
 	}
 
@@ -195,11 +195,11 @@ func runUserCommand(args []string) int {
 	command.Stdin = os.Stdin
 	command.Stdout = &stdout
 	command.Stderr = &stderr
-	cancelled, runErr := runCommand(command)
+	cancelled, runErr := process.Run(command)
 	if cancelled != nil {
 		// The caller abandoned this run, as an IDE does when another lint
 		// starts. Publish neither partial diagnostics nor subprocess stderr.
-		return signalExitCode(cancelled)
+		return process.SignalExitCode(cancelled)
 	}
 
 	if stderr.Len() > 0 {
@@ -213,7 +213,7 @@ func runUserCommand(args []string) int {
 		}
 	} else if options.json {
 		if len(output) > 0 {
-			formatted, err := mergeAndFormatJSON(output)
+			formatted, err := outputfmt.MergeAndFormatJSON(output)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "glint: parse analyzer JSON: %v\n", err)
 				return 1
@@ -225,7 +225,7 @@ func runUserCommand(args []string) int {
 		if options.stdout {
 			sink = os.Stdout
 		}
-		diagnostics, analysisErrors, err := printTextOutput(sink, output)
+		diagnostics, analysisErrors, err := outputfmt.PrintTextOutput(sink, output)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "glint: parse analyzer JSON: %v\n", err)
 			return 1
@@ -247,78 +247,6 @@ func runUserCommand(args []string) int {
 		return 1
 	}
 	return 0
-}
-
-const (
-	// cancelGrace is how long go vet and its children get to exit after
-	// SIGTERM before cancellation escalates to SIGKILL.
-	cancelGrace = 500 * time.Millisecond
-	// cancelReap bounds the wait for go vet to be reaped after SIGKILL. A
-	// descendant that escaped the process group could keep the output pipes
-	// open, and waiting for it would defeat prompt cancellation.
-	cancelReap = 2 * time.Second
-)
-
-// runCommand runs command in its own process group. SIGINT and SIGTERM cancel
-// the run by terminating the complete subprocess tree; a non-nil signal tells
-// the caller to discard all output. A normal exit returns a nil signal and go
-// vet's error.
-func runCommand(command *exec.Cmd) (cancelled os.Signal, runErr error) {
-	isolateProcessGroup(command)
-	if err := command.Start(); err != nil {
-		return nil, err
-	}
-
-	signals := make(chan os.Signal, 2)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(signals)
-
-	waitDone := make(chan error, 1)
-	go func() {
-		waitDone <- command.Wait()
-	}()
-
-	select {
-	case err := <-waitDone:
-		return nil, err
-	case sig := <-signals:
-		signalProcessTree(command, sig, false)
-		grace := time.NewTimer(cancelGrace)
-		defer grace.Stop()
-		for {
-			select {
-			case err := <-waitDone:
-				return sig, err
-			case <-signals:
-				// A second signal skips the rest of the grace period.
-				signalProcessTree(command, sig, true)
-				return waitForReap(waitDone, sig)
-			case <-grace.C:
-				signalProcessTree(command, sig, true)
-				return waitForReap(waitDone, sig)
-			}
-		}
-	}
-}
-
-func waitForReap(waitDone <-chan error, sig os.Signal) (os.Signal, error) {
-	reap := time.NewTimer(cancelReap)
-	defer reap.Stop()
-	select {
-	case err := <-waitDone:
-		return sig, err
-	case <-reap.C:
-		return sig, nil
-	}
-}
-
-// signalExitCode reports a shell-conventional exit status (128 + signal) for
-// a cancelled run, distinguishing cancellation from diagnostics or failures.
-func signalExitCode(sig os.Signal) int {
-	if value, ok := sig.(syscall.Signal); ok {
-		return 128 + int(value)
-	}
-	return 130
 }
 
 func printUsage(writer io.Writer) {
