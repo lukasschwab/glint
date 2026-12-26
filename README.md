@@ -1,4 +1,4 @@
-# ![](./static/glimmer-adaptive.svg) glint
+# ![](./static/glimmer-adaptive.svg) glint [![Go Reference](https://pkg.go.dev/badge/github.com/lukasschwab/glint.svg)](https://pkg.go.dev/github.com/lukasschwab/glint)
 
 `glint` is a Go-defined metalinter It aims to be *faster, less opinionated, and
 agent-friendlier* than the competition. To use it, add a small Go subpackage
