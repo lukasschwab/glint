@@ -15,6 +15,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/peterldowns/testy/assert"
+	"github.com/peterldowns/testy/check"
 )
 
 // Embed the probe so edits invalidate the test result even though a subprocess builds it.
@@ -33,37 +36,26 @@ func TestCachedBackendCorrectness(t *testing.T) {
 	binary := filepath.Join(dir, "cacheprobe")
 	// Reuse the build cache for the tool, but isolate each scenario below.
 	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, source)
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("build cacheprobe: %v\n%s", err, output)
-	}
+	output, err := command.CombinedOutput()
+	assertCommandSucceeded(t, err, string(output))
 
 	t.Run("dependency result cannot poison later root", func(t *testing.T) {
 		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
 		cache := t.TempDir()
 
 		rootOutput := runProbe(t, binary, module, cache, "./root")
-		if !strings.Contains(rootOutput, "cache probe for example.com/target/root") {
-			t.Fatalf("root output missing diagnostic:\n%s", rootOutput)
-		}
+		assertContains(t, "cache probe for example.com/target/root", rootOutput)
 		depOutput := runProbe(t, binary, module, cache, "./dep")
-		if !strings.Contains(depOutput, "cache probe for example.com/target/dep") {
-			t.Fatalf("dependency output was poisoned by VetxOnly cache entry:\n%s", depOutput)
-		}
+		assertContains(t, "cache probe for example.com/target/dep", depOutput)
 		warmOutput := runProbe(t, binary, module, cache, "./dep")
-		if warmOutput != depOutput {
-			t.Fatalf("warm diagnostics changed:\nfirst:\n%s\nwarm:\n%s", depOutput, warmOutput)
-		}
+		assert.Equal(t, depOutput, warmOutput)
 		// The reverse transition must not replay diagnostic output from
 		// a package that is now only a dependency.
-		if strings.Contains(rootOutput, "cache probe for example.com/target/dep") {
-			t.Fatalf("dependency reported a diagnostic:\n%s", rootOutput)
-		}
+		assertNotContains(t, "cache probe for example.com/target/dep", rootOutput)
 		reverseCache := t.TempDir()
 		runProbe(t, binary, module, reverseCache, "./dep")
 		reverseOutput := runProbe(t, binary, module, reverseCache, "./root")
-		if strings.Contains(reverseOutput, "cache probe for example.com/target/dep") {
-			t.Fatalf("cached root diagnostics leaked into dependency output:\n%s", reverseOutput)
-		}
+		assertNotContains(t, "cache probe for example.com/target/dep", reverseOutput)
 	})
 
 	t.Run("reuse diagnostic roots across target sets", func(t *testing.T) {
@@ -74,18 +66,13 @@ func TestCachedBackendCorrectness(t *testing.T) {
 
 		runProbe(t, binary, module, cache, "./dep")
 		marker := filepath.Join(trace, base64.RawURLEncoding.EncodeToString([]byte("example.com/target/dep")))
-		if err := os.Remove(marker); err != nil {
-			t.Fatalf("first invocation did not analyze dep: %v", err)
-		}
+		assert.NoError(t, os.Remove(marker))
 		result := runProbe(t, binary, module, cache, "./...")
-		if !strings.Contains(result, "cache probe for example.com/target/dep") ||
-			!strings.Contains(result, "cache probe for example.com/target/root") ||
-			!strings.Contains(result, "dependency fact from example.com/target/dep") {
-			t.Fatalf("second invocation lost diagnostics or facts:\n%s", result)
-		}
-		if _, err := os.Stat(marker); !os.IsNotExist(err) {
-			t.Fatalf("expected cached dep root, stat marker: %v", err)
-		}
+		assertContains(t, "cache probe for example.com/target/dep", result)
+		assertContains(t, "cache probe for example.com/target/root", result)
+		assertContains(t, "dependency fact from example.com/target/dep", result)
+		_, err := os.Stat(marker)
+		assert.True(t, os.IsNotExist(err))
 	})
 
 	t.Run("relative targets include their semantic working directory", func(t *testing.T) {
@@ -93,13 +80,9 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		cache := t.TempDir()
 
 		rootOutput := runProbe(t, binary, filepath.Join(module, "root"), cache, "./...")
-		if !strings.Contains(rootOutput, "cache probe for example.com/target/root") {
-			t.Fatalf("subdirectory output missing diagnostic:\n%s", rootOutput)
-		}
+		assertContains(t, "cache probe for example.com/target/root", rootOutput)
 		moduleOutput := runProbe(t, binary, module, cache, "./...")
-		if !strings.Contains(moduleOutput, "cache probe for example.com/target/dep") {
-			t.Fatalf("module-root output reused subdirectory VetxOnly entry:\n%s", moduleOutput)
-		}
+		assertContains(t, "cache probe for example.com/target/dep", moduleOutput)
 	})
 
 	t.Run("shared cache preserves paths between worktrees", func(t *testing.T) {
@@ -110,15 +93,9 @@ func TestCachedBackendCorrectness(t *testing.T) {
 
 		firstOutput := runProbe(t, binary, first, cache, "./...")
 		secondOutput := runProbe(t, binary, second, cache, "./...")
-		if !strings.Contains(firstOutput, filepath.Join(first, "dep", "dep.go")) {
-			t.Fatalf("first output has wrong path:\n%s", firstOutput)
-		}
-		if !strings.Contains(secondOutput, filepath.Join(second, "dep", "dep.go")) {
-			t.Fatalf("second output has wrong path:\n%s", secondOutput)
-		}
-		if strings.Contains(secondOutput, first) {
-			t.Fatalf("second output leaked first worktree path:\n%s", secondOutput)
-		}
+		assertContains(t, filepath.Join(first, "dep", "dep.go"), firstOutput)
+		assertContains(t, filepath.Join(second, "dep", "dep.go"), secondOutput)
+		assertNotContains(t, first, secondOutput)
 	})
 
 	t.Run("imported positions from cached exports stay in current worktree", func(t *testing.T) {
@@ -133,11 +110,9 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		for _, directory := range []string{first, second} {
 			output := runProbe(t, binary, directory, cache, "./...")
 			related := filepath.Join(directory, "dep", "dep.go") + ":3:7: \tdependency fact from example.com/target/dep"
-			if !strings.Contains(output, related) {
-				t.Fatalf("related diagnostic is not using current dependency position %q:\n%s", related, output)
-			}
-			if directory == second && strings.Contains(output, first) {
-				t.Fatalf("second worktree's diagnostics leaked first worktree paths:\n%s", output)
+			assertContains(t, related, output)
+			if directory == second {
+				assertNotContains(t, first, output)
 			}
 		}
 	})
@@ -150,9 +125,7 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		for _, directory := range []string{first, second} {
 			for _, module := range []string{"dep", "root"} {
 				path := filepath.Join(directory, module)
-				if err := os.MkdirAll(path, 0o755); err != nil {
-					t.Fatal(err)
-				}
+				assert.NoError(t, os.MkdirAll(path, 0o755))
 				writeTestFile(t, filepath.Join(path, "go.mod"), "module example.com/work/"+module+"\n\ngo 1.26.0\n")
 			}
 			writeTestFile(t, filepath.Join(directory, "go.work"), "go 1.26.0\n\nuse (\n\t./dep\n\t./root\n)\n")
@@ -164,11 +137,9 @@ func TestCachedBackendCorrectness(t *testing.T) {
 			writeTestFile(t, filepath.Join(directory, "root", "root.go"), rootSource+"\n")
 			output := runProbe(t, binary, directory, cache, "./dep/...", "./root/...")
 			related := filepath.Join(directory, "dep", "dep.go") + ":3:7: \tdependency fact from example.com/work/dep"
-			if !strings.Contains(output, related) {
-				t.Fatalf("related diagnostic is not using current workspace dependency position %q:\n%s", related, output)
-			}
-			if directory == second && strings.Contains(output, first) {
-				t.Fatalf("second workspace's diagnostics leaked first workspace paths:\n%s", output)
+			assertContains(t, related, output)
+			if directory == second {
+				assertNotContains(t, first, output)
 			}
 		}
 	})
@@ -183,37 +154,51 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		firstFile := filepath.Join(first, "dep", "dep.go")
 		for _, directory := range []string{first, second} {
 			output, err := executeProbe(binary, directory, cache, "-trimpath", "-fix", "./dep")
-			if err != nil {
-				t.Fatalf("apply fix in %s: %v\n%s", directory, err, output)
-			}
+			assertCommandSucceeded(t, err, output)
 			content, err := os.ReadFile(filepath.Join(directory, "dep", "dep.go"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(string(content), "const Value = 2") {
-				t.Fatalf("fix was applied to the wrong worktree; %s contains:\n%s", directory, content)
-			}
+			assert.NoError(t, err)
+			assertContains(t, "const Value = 2", string(content))
 			if directory == first {
 				writeTestFile(t, firstFile, edited)
 			}
 		}
-		if content, err := os.ReadFile(firstFile); err != nil || string(content) != edited {
-			t.Fatalf("first worktree edit lost: %q, %v", content, err)
-		}
+		content, err := os.ReadFile(firstFile)
+		assert.NoError(t, err)
+		assert.Equal(t, edited, string(content))
 	})
+}
+
+func assertContains(t *testing.T, want, got string) {
+	t.Helper()
+	if !check.True(t, strings.Contains(got, want)) {
+		t.Logf("missing %q in:\n%s", want, got)
+		t.FailNow()
+	}
+}
+
+func assertNotContains(t *testing.T, unwanted, got string) {
+	t.Helper()
+	if !check.False(t, strings.Contains(got, unwanted)) {
+		t.Logf("unexpected %q in:\n%s", unwanted, got)
+		t.FailNow()
+	}
+}
+
+func assertCommandSucceeded(t *testing.T, err error, output string) {
+	t.Helper()
+	if !check.NoError(t, err) {
+		t.Logf("command failed: %v\n%s", err, output)
+		t.FailNow()
+	}
 }
 
 func newProbeModule(t *testing.T, directory string, withRoot bool) string {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(directory, "dep"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, os.MkdirAll(filepath.Join(directory, "dep"), 0o755))
 	writeTestFile(t, filepath.Join(directory, "go.mod"), "module example.com/target\n\ngo 1.25.0\n")
 	writeTestFile(t, filepath.Join(directory, "dep", "dep.go"), "package dep\n\nconst Value = 1\n")
 	if withRoot {
-		if err := os.MkdirAll(filepath.Join(directory, "root"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, os.MkdirAll(filepath.Join(directory, "root"), 0o755))
 		writeTestFile(t, filepath.Join(directory, "root", "root.go"), "package root\n\nimport \"example.com/target/dep\"\n\nconst Value = dep.Value\n")
 	}
 	return directory
@@ -221,16 +206,15 @@ func newProbeModule(t *testing.T, directory string, withRoot bool) string {
 
 func writeTestFile(t *testing.T, filename, content string) {
 	t.Helper()
-	if err := os.WriteFile(filename, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, os.WriteFile(filename, []byte(content), 0o644))
 }
 
 func runProbe(t *testing.T, binary, directory, cache string, patterns ...string) string {
 	t.Helper()
 	output, err := executeProbe(binary, directory, cache, patterns...)
-	if !isDiagnosticExit(err) {
-		t.Fatalf("run cacheprobe: %v\n%s", err, output)
+	if !check.True(t, isDiagnosticExit(err)) {
+		t.Logf("run cacheprobe: expected exit code 3, got %v\n%s", err, output)
+		t.FailNow()
 	}
 	return output
 }
@@ -281,9 +265,8 @@ func TestCancellationTerminatesSubprocessTree(t *testing.T) {
 		for cycle := range 3 {
 			t.Run(fmt.Sprintf("%s/cycle%d", sig, cycle), func(t *testing.T) {
 				stdout, stderr := cancelRun(t, binary, module, cache, sig)
-				if stdout != "" || stderr != "" {
-					t.Fatalf("cancelled run published output:\nstdout:\n%s\nstderr:\n%s", stdout, stderr)
-				}
+				assert.Equal(t, "", stdout)
+				assert.Equal(t, "", stderr)
 			})
 		}
 	}
@@ -309,14 +292,13 @@ func TestRunsAfterCancellationStillReport(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
 	command.Stderr = &stderr
-	if code := exitCode(t, command.Run()); code != 3 {
-		t.Fatalf("exit code = %d, want 3\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
+	if !check.Equal(t, 3, exitCode(t, command.Run())) {
+		t.Logf("stdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+		t.FailNow()
 	}
 	for _, pkg := range []string{"fast", "slow"} {
 		message := "cancel probe for example.com/cancel/" + pkg
-		if !strings.Contains(stdout.String(), message) {
-			t.Fatalf("completed run lost diagnostic %q:\n%s", message, stdout.String())
-		}
+		assertContains(t, message, stdout.String())
 	}
 }
 
@@ -334,14 +316,10 @@ func cancelRun(t *testing.T, binary, directory, cache string, sig syscall.Signal
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
 	command.Stderr = &stderr
-	if err := command.Start(); err != nil {
-		t.Fatalf("start glint: %v", err)
-	}
+	assert.NoError(t, command.Start())
 
 	pids := waitForSlowProcess(t, marker, "example.com/cancel/slow")
-	if err := command.Process.Signal(sig); err != nil {
-		t.Fatalf("signal glint: %v", err)
-	}
+	assert.NoError(t, command.Process.Signal(sig))
 
 	done := make(chan error, 1)
 	go func() {
@@ -349,9 +327,7 @@ func cancelRun(t *testing.T, binary, directory, cache string, sig syscall.Signal
 	}()
 	select {
 	case err := <-done:
-		if code := exitCode(t, err); code != 128+int(sig) {
-			t.Fatalf("exit code = %d, want %d", code, 128+int(sig))
-		}
+		assert.Equal(t, 128+int(sig), exitCode(t, err))
 	case <-time.After(5 * time.Second):
 		_ = command.Process.Kill()
 		t.Fatal("glint did not exit promptly after cancellation")
@@ -365,9 +341,8 @@ func buildCancelTool(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "canceltool")
 	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, "./internal/testcmd/canceltool")
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("build canceltool: %v\n%s", err, output)
-	}
+	output, err := command.CombinedOutput()
+	assertCommandSucceeded(t, err, string(output))
 	return binary
 }
 
@@ -376,9 +351,7 @@ func newCancelModule(t *testing.T) string {
 	module := filepath.Join(t.TempDir(), "module")
 	for _, pkg := range []string{"fast", "slow"} {
 		directory := filepath.Join(module, pkg)
-		if err := os.MkdirAll(directory, 0o755); err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, os.MkdirAll(directory, 0o755))
 		writeTestFile(t, filepath.Join(directory, pkg+".go"), "package "+pkg+"\n\nconst Value = 1\n")
 	}
 	writeTestFile(t, filepath.Join(module, "go.mod"), "module example.com/cancel\n\ngo 1.25.0\n")
@@ -392,8 +365,8 @@ func waitForSlowProcess(t *testing.T, marker, pkg string) []int {
 	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
 		content, err := os.ReadFile(marker)
-		if err != nil && !os.IsNotExist(err) {
-			t.Fatalf("read marker: %v", err)
+		if !os.IsNotExist(err) {
+			assert.NoError(t, err)
 		}
 		var pids []int
 		for line := range strings.SplitSeq(strings.TrimSpace(string(content)), "\n") {
@@ -402,9 +375,7 @@ func waitForSlowProcess(t *testing.T, marker, pkg string) []int {
 				continue
 			}
 			pid, err := strconv.Atoi(fields[0])
-			if err != nil {
-				t.Fatalf("parse marker line %q: %v", line, err)
-			}
+			assert.NoError(t, err)
 			pids = append(pids, pid)
 		}
 		if len(pids) > 0 {
@@ -448,8 +419,9 @@ func exitCode(t *testing.T, err error) int {
 		return 0
 	}
 	var exitError *exec.ExitError
-	if !errors.As(err, &exitError) {
-		t.Fatalf("wait: %v", err)
+	if !check.True(t, errors.As(err, &exitError)) {
+		t.Logf("wait: %v", err)
+		t.FailNow()
 	}
 	return exitError.ExitCode()
 }

@@ -6,14 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/peterldowns/testy/assert"
 )
 
 // Dir returns a real testdata tree for analysistest and its go subprocesses.
 func Dir(t *testing.T, files embed.FS) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.CopyFS(dir, files); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, os.CopyFS(dir, files))
 	return filepath.Join(dir, "testdata")
 }

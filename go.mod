@@ -8,6 +8,7 @@ require (
 	github.com/kisielk/errcheck v1.30.0
 	github.com/kkHAIKE/contextcheck v1.1.6
 	github.com/lukasschwab/nilinterface v0.0.8
+	github.com/peterldowns/testy v0.0.8
 	golang.org/x/tools v0.54.0
 	honnef.co/go/tools v0.8.2
 	mvdan.cc/unparam v0.0.0-20261224234733-4ebdee23352e

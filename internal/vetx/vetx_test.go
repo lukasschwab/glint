@@ -4,8 +4,10 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
+	"github.com/peterldowns/testy/assert"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -38,63 +40,34 @@ func TestAnalyzersPreservesProducersAndFlags(t *testing.T) {
 	original := []*analysis.Analyzer{producer, root, standalone}
 
 	cfg := filepath.Join(t.TempDir(), "vet.cfg")
-	if err := os.WriteFile(cfg, []byte(`{"VetxOnly":true}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, os.WriteFile(cfg, []byte(`{"VetxOnly":true}`), 0o600))
 	got := Analyzers(original, []string{"-json", cfg})
-	if len(got) != len(original) {
-		t.Fatalf("got %d analyzers, want %d", len(got), len(original))
-	}
-	if got[0] != producer {
-		t.Fatal("fact-producing root was not preserved unchanged")
-	}
-	if got[2] != standalone {
-		t.Fatal("diagnostic-only root without fact producers was replaced")
-	}
-	if got[1] == root {
-		t.Fatal("diagnostic-only root with a fact producer was not isolated")
-	}
-	if got[1].Name != root.Name {
-		t.Fatalf("filtered root name = %q, want %q", got[1].Name, root.Name)
-	}
-	if got[1].Flags.Lookup("verbose") != root.Flags.Lookup("verbose") {
-		t.Fatal("filtered root lost its analyzer flag")
-	}
-	if len(got[1].Requires) != 1 || got[1].Requires[0] != producer {
-		t.Fatalf("filtered root requires %v, want only the fact producer", got[1].Requires)
-	}
-	if len(producer.Requires) != 1 || producer.Requires[0] != prereq {
-		t.Fatal("fact producer's prerequisites were mutated")
-	}
-	if len(root.Requires) != 2 || root.Requires[0] != helper || root.Requires[1] != bridge {
-		t.Fatal("original analyzer graph was mutated")
-	}
-	if _, err := got[1].Run(nil); err != nil || rootRan {
-		t.Fatalf("filtered root ran its original analysis: err=%v ran=%v", err, rootRan)
-	}
-	if err := analysis.Validate(got); err != nil {
-		t.Fatalf("filtered analyzers are invalid: %v", err)
-	}
+	assert.Equal(t, len(original), len(got))
+	assert.True(t, got[0] == producer)
+	assert.True(t, got[2] == standalone)
+	assert.True(t, got[1] != root)
+	assert.Equal(t, root.Name, got[1].Name)
+	assert.True(t, got[1].Flags.Lookup("verbose") == root.Flags.Lookup("verbose"))
+	assert.True(t, slices.Equal(got[1].Requires, []*analysis.Analyzer{producer}))
+	assert.True(t, slices.Equal(producer.Requires, []*analysis.Analyzer{prereq}))
+	assert.True(t, slices.Equal(root.Requires, []*analysis.Analyzer{helper, bridge}))
+
+	_, err := got[1].Run(nil)
+	assert.NoError(t, err)
+	assert.False(t, rootRan)
+	assert.NoError(t, analysis.Validate(got))
 
 	for name, data := range map[string]string{
 		"non-vetx": `{"VetxOnly":false}`,
 		"invalid":  `{`,
 	} {
+		t.Logf("checking %s config", name)
 		path := filepath.Join(t.TempDir(), name+".cfg")
-		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		assert.NoError(t, os.WriteFile(path, []byte(data), 0o600))
 		unchanged := Analyzers(original, []string{path})
-		if len(unchanged) != len(original) {
-			t.Fatalf("%s: got %d analyzers, want %d", name, len(unchanged), len(original))
-		}
-		for i := range original {
-			if unchanged[i] != original[i] {
-				t.Fatalf("%s: analyzer %d was replaced", name, i)
-			}
-		}
+		assert.True(t, slices.Equal(original, unchanged))
 	}
-	if unchanged := Analyzers(original, []string{"-flags"}); len(unchanged) != len(original) || unchanged[1] != root {
-		t.Fatal("protocol invocation was filtered")
-	}
+	unchanged := Analyzers(original, []string{"-flags"})
+	assert.Equal(t, len(original), len(unchanged))
+	assert.True(t, unchanged[1] == root)
 }
