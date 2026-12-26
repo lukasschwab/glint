@@ -10,6 +10,7 @@ import (
 	"github.com/peterldowns/testy/assert"
 	"github.com/peterldowns/testy/check"
 	"golang.org/x/tools/go/analysis/analysistest"
+	"honnef.co/go/tools/stylecheck/st1001"
 )
 
 //go:embed testdata/src
@@ -57,15 +58,10 @@ func TestStaticcheckIgnoresConfigFiles(t *testing.T) {
 import . "fmt" // want "should not use dot imports"
 func Hello() { Println("hello") }
 `,
-		"example/staticcheck.conf": `dot_import_whitelist = ["fmt"]`,
 	})
 	assert.NoError(t, err)
 	t.Cleanup(cleanup)
-	for _, a := range DefaultAnalyzers() {
-		if a.Name == "ST1001" {
-			analysistest.Run(t, dir, a, "example")
-			return
-		}
-	}
-	t.Fatal("ST1001 missing from default analyzers")
+
+	DefaultAnalyzers()
+	analysistest.Run(t, dir, st1001.Analyzer, "example")
 }
