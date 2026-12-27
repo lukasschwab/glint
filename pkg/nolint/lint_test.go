@@ -18,7 +18,7 @@ func TestSharedIndex(t *testing.T) {
 	t.Cleanup(cleanup)
 	for _, cfg := range []*Validation{nil, {}, {AllowUnused: true}} {
 		a, b := &analysis.Analyzer{Name: "a"}, &analysis.Analyzer{Name: "b"}
-		roots := ConfigureAnalyzers([]*analysis.Analyzer{a, b}, cfg)
+		roots := AttenuateAnalyzers([]*analysis.Analyzer{a, b}, cfg)
 		if (len(roots) == 3) != (cfg != nil) || a.Requires[0] != b.Requires[0] {
 			t.Fatal("expected a shared index and an optional validation root")
 		}
@@ -90,7 +90,7 @@ var _ = 1 //nolint:assign // want "unused nolint directive for assign"
 	}
 	t.Cleanup(cleanup)
 	a, p := *assign.Analyzer, *printf.Analyzer
-	roots := ConfigureAnalyzers([]*analysis.Analyzer{&a, &p}, &Validation{
+	roots := AttenuateAnalyzers([]*analysis.Analyzer{&a, &p}, &Validation{
 		RequireSpecific: true, RequireExplanation: true, AllowNoExplanation: []string{"assign"},
 	})
 	// Only the validator is a root. Check the underlying assign findings
@@ -121,7 +121,7 @@ var _ = 2 //nolint:assign // intentional
 	}
 	t.Cleanup(cleanup)
 	a := *assign.Analyzer
-	roots := ConfigureAnalyzers([]*analysis.Analyzer{&a}, &Validation{AllowUnused: true, RequireExplanation: true})
+	roots := AttenuateAnalyzers([]*analysis.Analyzer{&a}, &Validation{AllowUnused: true, RequireExplanation: true})
 	if len(roots[1].Requires) != 1 {
 		t.Fatal("AllowUnused should not require diagnostic roots")
 	}

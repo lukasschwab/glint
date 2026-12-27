@@ -42,7 +42,7 @@ func MainWithOptions(options Options, analyzers ...*analysis.Analyzer) {
 	log.SetFlags(0)
 	log.SetPrefix(progname + ": ")
 
-	analyzers = nolint.ConfigureAnalyzers(analyzers, options.ValidateDirectives)
+	analyzers = nolint.AttenuateAnalyzers(analyzers, options.ValidateDirectives)
 	if err := analysis.Validate(analyzers); err != nil {
 		log.Fatal(err)
 	}

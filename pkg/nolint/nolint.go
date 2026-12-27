@@ -23,11 +23,11 @@ func Wrap(a *analysis.Analyzer) {
 	})
 }
 
-// ConfigureAnalyzers installs suppression on all roots, sharing one index per
+// AttenuateAnalyzers installs suppression on all roots, sharing one index per
 // package. If validation is non-nil, it also appends a nolintlint analyzer.
 // It modifies the analyzers in place. Drivers should call it once, not in
 // combination with Wrap. glint.Main and glint.MainWithOptions do this for you.
-func ConfigureAnalyzers(roots []*analysis.Analyzer, validation *Validation) []*analysis.Analyzer {
+func AttenuateAnalyzers(roots []*analysis.Analyzer, validation *Validation) []*analysis.Analyzer {
 	track := validation != nil && !validation.AllowUnused
 	indexer := &analysis.Analyzer{
 		Name: "nolintindex", Doc: "index nolint directives", RunDespiteErrors: true,
