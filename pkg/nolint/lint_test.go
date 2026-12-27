@@ -12,6 +12,23 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
+func TestSharedIndex(t *testing.T) {
+	for _, cfg := range []*Validation{nil, {}, {AllowUnused: true}} {
+		a, b := &analysis.Analyzer{Name: "a"}, &analysis.Analyzer{Name: "b"}
+		roots := ConfigureAnalyzers([]*analysis.Analyzer{a, b}, cfg)
+		if (len(roots) == 3) != (cfg != nil) || a.Requires[0] != b.Requires[0] {
+			t.Fatal("expected a shared index and an optional validation root")
+		}
+		indexer := a.Requires[0]
+		actions := testfixture.Analyze(t, map[string]string{"a.go": "package p\nvar x int //nolint:a,b"}, indexer)
+		index := actions[0].Result.(*directiveIndex)
+		d := index.files[0].directives[0]
+		if (d.used != nil) != (cfg != nil && !cfg.AllowUnused) {
+			t.Fatalf("unexpected usage tracking for %+v", cfg)
+		}
+	}
+}
+
 func TestLintDirectiveParsing(t *testing.T) {
 	for _, tc := range []struct {
 		text        string
@@ -37,13 +54,9 @@ func TestLintDirectiveParsing(t *testing.T) {
 		{"// nolint directives are useful", nil, "", false, false},
 	} {
 		t.Run(tc.text, func(t *testing.T) {
-			l := new(lintIndex)
-			names, _ := l.add(&ast.Comment{Text: tc.text, Slash: 1})
-			if !slices.Equal(names, tc.names) || (len(l.directives) != 0) != tc.candidate {
-				t.Fatalf("names=%v directives=%v", names, l.directives)
-			}
-			if tc.candidate && (l.directives[0].malformed != tc.malformed || l.directives[0].explanation != tc.explanation) {
-				t.Errorf("directive=%+v", l.directives[0])
+			d, ok := parseDirective(tc.text)
+			if ok != tc.candidate || !slices.Equal(d.names, tc.names) || d.malformed != tc.malformed || d.explanation != tc.explanation {
+				t.Errorf("directive=%+v, candidate=%t", d, ok)
 			}
 		})
 	}
@@ -65,11 +78,9 @@ func f() {
 }
 var probeFive = 8
 `
-	analyzers := newTestLint(LintConfig{
+	analyzers := newTestLint(Validation{
 		RequireSpecific: true, RequireExplanation: true, AllowNoExplanation: []string{"probe"},
 	})
-	// The real Main wrapper must not replace the tracked reporting wrapper.
-	WrapAll(analyzers)
 	got := runTestLint(t, analyzers, source)
 	want := map[string][]string{
 		"probe":      {"6:probe finding", "14:probe finding"},
@@ -86,7 +97,7 @@ var probeFive = 8
 }
 
 func TestLintAllowUnused(t *testing.T) {
-	analyzers := newTestLint(LintConfig{AllowUnused: true, RequireExplanation: true})
+	analyzers := newTestLint(Validation{AllowUnused: true, RequireExplanation: true})
 	if len(analyzers[2].Requires) != 1 {
 		t.Fatal("AllowUnused should not require diagnostic roots")
 	}
@@ -96,42 +107,7 @@ func TestLintAllowUnused(t *testing.T) {
 	}
 }
 
-func TestLintFlagSelection(t *testing.T) {
-	for _, tc := range []struct {
-		args []string
-		want []string
-	}{
-		{[]string{"-other=false", "unit.cfg"}, []string{"nolintindex", "probe"}},
-		{[]string{"-probe=false", "-probe=true", "-nolintlint", "unit.cfg"}, []string{"nolintindex", "probe"}},
-		{[]string{"-nolintlint", "unit.cfg"}, []string{"nolintindex"}},
-		{[]string{"-probe", "unit.cfg"}, []string{"nolintindex"}},
-		{[]string{"-nolintlint=false", "unit.cfg"}, []string{"nolintindex"}},
-		{[]string{"-probe.value", "-other=false", "unit.cfg"}, []string{"nolintindex", "probe", "other"}},
-		{[]string{"-probe.value=-other=false", "--other=false", "unit.cfg"}, []string{"nolintindex", "probe"}},
-	} {
-		analyzers := newTestLint(LintConfig{})
-		value := analyzers[0].Flags.String("value", "", "test string flag")
-		ConfigureLint(analyzers, tc.args)
-		var got []string
-		for _, req := range analyzers[2].Requires {
-			got = append(got, req.Name)
-		}
-		if !slices.Equal(tc.want, got) || *value != "" {
-			t.Errorf("args %v: got %v, flag value %q; want %v", tc.args, got, *value, tc.want)
-		}
-	}
-}
-
-func TestLintDisabledAnalyzerNotUnused(t *testing.T) {
-	analyzers := newTestLint(LintConfig{})
-	ConfigureLint(analyzers, []string{"-other=false", "unit.cfg"})
-	got := runTestLint(t, []*analysis.Analyzer{analyzers[0], analyzers[2]}, "package p\nvar probeOne = 1 //nolint:probe,other,unknown\n")
-	if !reflect.DeepEqual(got, map[string][]string{"nolintlint": {"2:unused nolint directive for unknown"}}) {
-		t.Errorf("got %v", got)
-	}
-}
-
-func newTestLint(cfg LintConfig) []*analysis.Analyzer {
+func newTestLint(cfg Validation) []*analysis.Analyzer {
 	var analyzers []*analysis.Analyzer
 	for _, name := range []string{"probe", "other"} {
 		a := &analysis.Analyzer{Name: name, Doc: "test analyzer"}
@@ -155,7 +131,7 @@ func newTestLint(cfg LintConfig) []*analysis.Analyzer {
 		}
 		analyzers = append(analyzers, a)
 	}
-	return EnableLint(analyzers, cfg)
+	return ConfigureAnalyzers(analyzers, &cfg)
 }
 
 func runTestLint(t *testing.T, analyzers []*analysis.Analyzer, source string) map[string][]string {

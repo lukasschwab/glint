@@ -1,4 +1,4 @@
-package nolintlint_test
+package glint
 
 import (
 	"slices"
@@ -6,7 +6,6 @@ import (
 
 	"github.com/lukasschwab/glint/internal/testfixture"
 	"github.com/lukasschwab/glint/pkg/nolint"
-	"github.com/lukasschwab/glint/pkg/nolintlint"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/passes/assign"
 	"golang.org/x/tools/go/analysis/passes/printf"
@@ -19,19 +18,20 @@ func TestIndividualSuppressions(t *testing.T) {
 	}{
 		{"partial", partial, "", "nolintlint", "unused nolint directive for printf"},
 		{"disabled check", partial, "printf", "", ""},
+		{"disabled and unknown", "func f() {} //nolint:printf,unknown // intentional", "printf", "nolintlint", "unused nolint directive for unknown"},
 		{"disabled checker", partial, "nolintlint", "", ""},
 		{"used", "func f(x int) { x = x } //nolint:assign // intentional", "", "", ""},
 		{"unsuppressed", "func f(x int) { x = x }", "", "assign", "self-assignment of x"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// Enable mutates analyzers. Keep the upstream singletons pristine.
+			// ConfigureAnalyzers mutates analyzers. Keep the upstream singletons pristine.
 			a, p := *assign.Analyzer, *printf.Analyzer
-			roots := nolintlint.Enable([]*analysis.Analyzer{&a, &p}, nolintlint.Config{
+			roots := nolint.ConfigureAnalyzers([]*analysis.Analyzer{&a, &p}, &nolint.Validation{
 				RequireSpecific: true, RequireExplanation: true,
 			})
-			nolint.WrapAll(roots)
+
 			if tc.disabled != "" {
-				nolint.ConfigureLint(roots, []string{"-" + tc.disabled + "=false", "unit.cfg"})
+				limitValidation(roots, []string{"-" + tc.disabled + "=false", "unit.cfg"})
 				// The driver also drops the disabled root itself.
 				roots = slices.DeleteFunc(roots, func(a *analysis.Analyzer) bool {
 					return a.Name == tc.disabled
@@ -55,5 +55,31 @@ func TestIndividualSuppressions(t *testing.T) {
 				t.Errorf("missing %s: %s", tc.wantAnalyzer, tc.wantMessage)
 			}
 		})
+	}
+}
+
+func TestLintFlagSelection(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"-other=false", "unit.cfg"}, []string{"nolintindex", "probe"}},
+		{[]string{"-probe=false", "-probe=true", "-nolintlint", "unit.cfg"}, []string{"nolintindex", "probe"}},
+		{[]string{"-nolintlint", "unit.cfg"}, []string{"nolintindex"}},
+		{[]string{"-probe", "unit.cfg"}, []string{"nolintindex"}},
+		{[]string{"-nolintlint=false", "unit.cfg"}, []string{"nolintindex"}},
+		{[]string{"-probe.value", "-other=false", "unit.cfg"}, []string{"nolintindex", "probe", "other"}},
+		{[]string{"-probe.value=-other=false", "--other=false", "unit.cfg"}, []string{"nolintindex", "probe"}},
+	} {
+		analyzers := nolint.ConfigureAnalyzers([]*analysis.Analyzer{{Name: "probe"}, {Name: "other"}}, &nolint.Validation{})
+		value := analyzers[0].Flags.String("value", "", "test string flag")
+		limitValidation(analyzers, tc.args)
+		var got []string
+		for _, req := range analyzers[2].Requires {
+			got = append(got, req.Name)
+		}
+		if !slices.Equal(tc.want, got) || *value != "" {
+			t.Errorf("args %v: got %v, flag value %q; want %v", tc.args, got, *value, tc.want)
+		}
 	}
 }

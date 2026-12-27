@@ -7,6 +7,7 @@ package nolint
 import (
 	"go/ast"
 	"go/token"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -17,13 +18,42 @@ import (
 // Wrap a.Run so directives filter only diagnostics reported by a. The analyzer
 // still receives the original Pass, including every file, result, and fact.
 func Wrap(a *analysis.Analyzer) {
+	wrap(a, func(pass *analysis.Pass) *directiveIndex {
+		return buildIndex(pass.Files, pass.Fset, false)
+	})
+}
+
+// ConfigureAnalyzers installs suppression on all roots, sharing one index per
+// package. If validation is non-nil, it also appends a nolintlint analyzer.
+// It modifies the analyzers in place. Drivers should call it once, not in
+// combination with Wrap. glint.Main and glint.MainWithOptions do this for you.
+func ConfigureAnalyzers(roots []*analysis.Analyzer, validation *Validation) []*analysis.Analyzer {
+	track := validation != nil && !validation.AllowUnused
+	indexer := &analysis.Analyzer{
+		Name: "nolintindex", Doc: "index nolint directives", RunDespiteErrors: true,
+		ResultType: reflect.TypeFor[*directiveIndex](),
+		Run: func(pass *analysis.Pass) (any, error) {
+			return buildIndex(pass.Files, pass.Fset, track), nil
+		},
+	}
+	for _, a := range roots {
+		a.Requires = append(slices.Clone(a.Requires), indexer)
+		wrap(a, func(pass *analysis.Pass) *directiveIndex { return pass.ResultOf[indexer].(*directiveIndex) })
+	}
+	if validation == nil {
+		return roots
+	}
+	return append(slices.Clone(roots), validation.checker(indexer, roots))
+}
+
+func wrap(a *analysis.Analyzer, indexFor func(*analysis.Pass) *directiveIndex) {
 	run := a.Run
 	a.Run = func(pass *analysis.Pass) (any, error) {
-		index := newIndex(pass.Files, pass.Fset, a.Name)
+		index := indexFor(pass)
 		report := pass.Report
-		pass.Report = func(diagnostic analysis.Diagnostic) {
-			if !index.suppresses(diagnostic.Pos) {
-				report(diagnostic)
+		pass.Report = func(d analysis.Diagnostic) {
+			if !index.matches(d.Pos, a.Name) {
+				report(d)
 			}
 		}
 		defer func() { pass.Report = report }()
@@ -32,9 +62,8 @@ func Wrap(a *analysis.Analyzer) {
 }
 
 type directiveIndex struct {
-	files    []fileDirectives
-	fset     *token.FileSet
-	analyzer string
+	files []fileDirectives
+	fset  *token.FileSet
 }
 
 type fileDirectives struct {
@@ -55,37 +84,35 @@ type tokenRange struct {
 // indexedDirective retains its own scope rather than merging overlapping
 // scopes, so every matching directive/name can be credited with suppression.
 type indexedDirective struct {
-	line   lineRange
-	scopes []tokenRange
-	names  []string
-	used   map[string]*atomic.Bool // non-nil only with linting enabled
+	pos         token.Pos
+	line        lineRange
+	scopes      []tokenRange
+	names       []string
+	explanation string
+	malformed   bool
+	used        map[string]*atomic.Bool // allocated only when checking usage
 }
 
-func newIndex(files []*ast.File, fset *token.FileSet, analyzer string) directiveIndex {
-	index := buildIndex(files, fset, analyzer, nil)
-	index.analyzer = analyzer
-	return index
-}
-
-func buildIndex(files []*ast.File, fset *token.FileSet, analyzer string, lint *lintIndex) directiveIndex {
-	index := directiveIndex{files: make([]fileDirectives, 0, len(files)), fset: fset}
+func buildIndex(files []*ast.File, fset *token.FileSet, track bool) *directiveIndex {
+	index := &directiveIndex{fset: fset}
 	for _, file := range files {
 		entry := fileDirectives{tokenFile: fset.File(file.Pos())}
 		var directives []matchedDirective
 		for _, group := range file.Comments {
 			for _, comment := range group.List {
-				var names []string
-				var used map[string]*atomic.Bool
-				if lint != nil {
-					names, used = lint.add(comment)
-				} else if suppressesAnalyzer(comment.Text, analyzer) {
-					names = []string{analyzer}
-				}
-				if len(names) == 0 {
+				d, ok := parseDirective(comment.Text)
+				if !ok {
 					continue
 				}
+				d.pos = comment.Pos()
+				if track && len(d.names) > 0 {
+					d.used = make(map[string]*atomic.Bool, len(d.names))
+					for _, name := range d.names {
+						d.used[name] = new(atomic.Bool)
+					}
+				}
 				directives = append(directives, matchedDirective{group, comment})
-				entry.directives = append(entry.directives, indexedDirective{names: names, used: used})
+				entry.directives = append(entry.directives, d)
 			}
 		}
 		if len(directives) == 0 {
@@ -106,10 +133,6 @@ func buildIndex(files []*ast.File, fset *token.FileSet, analyzer string, lint *l
 		index.files = append(index.files, entry)
 	}
 	return index
-}
-
-func (index directiveIndex) suppresses(pos token.Pos) bool {
-	return index.matches(pos, index.analyzer)
 }
 
 func (index directiveIndex) matches(pos token.Pos, analyzer string) bool {
@@ -149,28 +172,47 @@ type matchedDirective struct {
 	comment *ast.Comment
 }
 
-// directiveNames implements the original suppression grammar. In particular,
-// malformed lists and bare directives do not suppress any diagnostics.
-func directiveNames(comment string) ([]string, bool) {
-	directive, ok := strings.CutPrefix(comment, "//nolint:")
-	if !ok {
-		return nil, false
+// Keep syntax errors separate from suppression eligibility. For example,
+// repeated names still suppress findings under the original grammar.
+func parseDirective(text string) (indexedDirective, bool) {
+	var d indexedDirective
+	raw, line := strings.CutPrefix(text, "//")
+	if !line {
+		return d, false
 	}
-	directive, _, _ = strings.Cut(strings.TrimSpace(directive), "//")
-	var names []string
-	for name := range strings.SplitSeq(directive, ",") {
+	body, ok := strings.CutPrefix(strings.TrimSpace(raw), "nolint")
+	if !ok || (body != "" && !strings.ContainsAny(body[:1], ": \t/")) {
+		return d, false
+	}
+	list, explanation, _ := strings.Cut(body, "//")
+	d.explanation = strings.TrimSpace(explanation)
+	if !strings.HasPrefix(text, "//nolint:") {
+		// Ignore ordinary prose such as "// nolint directives ...".
+		list = strings.TrimSpace(list)
+		spaced := !strings.HasPrefix(raw, "nolint")
+		if spaced && list != "" && !strings.HasPrefix(list, ":") {
+			return d, false
+		}
+		d.malformed = spaced || list != ""
+		return d, true
+	}
+	for name := range strings.SplitSeq(list[1:], ",") {
 		name = strings.TrimSpace(name)
 		if name == "" || strings.ContainsAny(name, " \t") {
-			return nil, false
+			d.names = nil
+			d.malformed = true
+			return d, true
 		}
-		names = append(names, name)
+		if slices.Contains(d.names, name) {
+			d.malformed = true
+			continue
+		}
+		if !token.IsIdentifier(name) {
+			d.malformed = true
+		}
+		d.names = append(d.names, name)
 	}
-	return names, true
-}
-
-func suppressesAnalyzer(comment, analyzer string) bool {
-	names, ok := directiveNames(comment)
-	return ok && slices.Contains(names, analyzer)
+	return d, true
 }
 
 type attachmentPoint struct {

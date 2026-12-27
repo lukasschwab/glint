@@ -1,4 +1,4 @@
-package nolint
+package glint
 
 import (
 	"flag"
@@ -9,20 +9,19 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// ConfigureLint limits the checker to selected analyzer roots before the
+// limitValidation limits the checker to selected analyzer roots before the
 // unitchecker applies its own flag filtering. Otherwise, a disabled analyzer
 // would still run as a prerequisite of nolintlint. Use only for the actual
 // vet configuration invocation, not flag discovery or help.
-func ConfigureLint(analyzers []*analysis.Analyzer, args []string) {
-	for _, a := range analyzers {
-		if a.Name != "nolintlint" || !sharedIndex(a) {
-			continue
-		}
-		selected := selectedAnalyzers(analyzers, args)
-		a.Requires = slices.DeleteFunc(a.Requires, func(req *analysis.Analyzer) bool {
-			return req.ResultType != indexType() && (!selected[a.Name] || !selected[req.Name])
-		})
-	}
+func limitValidation(analyzers []*analysis.Analyzer, args []string) {
+	selected := selectedAnalyzers(analyzers, args)
+	// ConfigureAnalyzers appends the checker. Keep its index prerequisite
+	// even if none of the diagnostic roots are selected.
+	checker := analyzers[len(analyzers)-1]
+	roots := slices.DeleteFunc(checker.Requires[1:], func(req *analysis.Analyzer) bool {
+		return !selected[checker.Name] || !selected[req.Name]
+	})
+	checker.Requires = checker.Requires[:1+len(roots)]
 }
 
 // selectedAnalyzers mirrors unitchecker's analyzer selection rule: explicit

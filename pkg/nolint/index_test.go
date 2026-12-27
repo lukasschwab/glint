@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,9 +27,10 @@ func TestParseDirective(t *testing.T) {
 		{"//nolint:file:probe", "probe", false},
 		{"//nolint:prober", "probe", false},
 	} {
-		got := suppressesAnalyzer(test.comment, test.analyzer)
+		d, _ := parseDirective(test.comment)
+		got := slices.Contains(d.names, test.analyzer)
 		if !check.Equal(t, test.matches, got) {
-			t.Logf("suppressesAnalyzer(%q, %q)", test.comment, test.analyzer)
+			t.Logf("parseDirective(%q) contains %q", test.comment, test.analyzer)
 		}
 	}
 }
@@ -48,8 +50,8 @@ func TestTrailingDirectiveOnBlockOpenerDoesNotAttachForward(t *testing.T) {
 		return true
 	})
 	assert.NotNil(t, call)
-	index := newIndex([]*ast.File{file}, fset, "probe")
-	assert.False(t, index.suppresses(call.Pos()))
+	index := buildIndex([]*ast.File{file}, fset, false)
+	assert.False(t, index.matches(call.Pos(), "probe"))
 }
 
 func TestFileScopeIncludesTrailingComments(t *testing.T) {
@@ -57,8 +59,8 @@ func TestFileScopeIncludesTrailingComments(t *testing.T) {
 	file, err := parser.ParseFile(fset, "test.go", "//nolint:probe\npackage p\nvar Value = 1\n// trailing comment\n", parser.ParseComments)
 	assert.NoError(t, err)
 	tokenFile := fset.File(file.Pos())
-	index := newIndex([]*ast.File{file}, fset, "probe")
-	assert.True(t, index.suppresses(token.Pos(tokenFile.Base()+tokenFile.Size())))
+	index := buildIndex([]*ast.File{file}, fset, false)
+	assert.True(t, index.matches(token.Pos(tokenFile.Base()+tokenFile.Size()), "probe"))
 }
 
 func TestWrapRestoresReporterAndDoesNotSuppressInvalidPosition(t *testing.T) {
