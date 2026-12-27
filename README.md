@@ -83,7 +83,7 @@ Use the exact, case-sensitive name of each analyzer reporting a finding.
 `glint` ignores whitespace around names. For example:
 
 | Linter | Finding | glint directive |
-| --- | --- | --- |
+|:--- |:--- |:--- |
 | `govet` | Format argument mismatch | `//nolint:printf` |
 | `staticcheck` | Format argument mismatch | `//nolint:SA5009` |
 | `unused` | Unused declaration | `//nolint:U1000` |
