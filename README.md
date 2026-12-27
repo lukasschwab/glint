@@ -80,16 +80,16 @@ runs. They do not avoid analyzer work or fact production.
 
 `glint`'s nolint grammar is `//nolint:analyzer[, analyzer...] [// explanation]`.
 Use the exact, case-sensitive name of each analyzer reporting a finding.
-Whitespace around names is ignored. For example:
+`glint` ignores whitespace around names. For example:
 
-| golangci-lint linter | Finding | glint directive |
+| Linter | Finding | glint directive |
 | --- | --- | --- |
 | `govet` | Format argument mismatch | `//nolint:printf` |
 | `staticcheck` | Format argument mismatch | `//nolint:SA5009` |
 | `unused` | Unused declaration | `//nolint:U1000` |
 
-If both format checks report the same call, use `//nolint:printf,SA5009`.
-Other checks in `govet` and `staticcheck` still apply.
+Directives stack: `//nolint:printf,SA5009` suppresses *both* `printf` and
+`SA5009`.
 
 - A directive on the same line as source code covers only that line.
 - A directive before a function, declaration, or statement covers that node's
@@ -121,10 +121,9 @@ func lookup(m map[string]*int, key string) {
 }
 ```
 
-### Check `nolint` directives
-
-`glint.Main` honors directives without checking them. To also flag malformed
-directives and unused suppressions, use `glint.MainWithOptions`:
+To diagnose unused or unjustified `nolint` directives — analogous to
+`nolintlint` — provide the `ValidateDirectives` option where you construct
+`glint`:
 
 ```go
 // Import "github.com/lukasschwab/glint/pkg/nolint".
@@ -135,22 +134,6 @@ glint.MainWithOptions(glint.Options{
 	},
 }, golangci.DefaultAnalyzers()...)
 ```
-
-Usage is checked per analyzer. If `//nolint:printf,SA5009 // legacy code`
-suppresses a `printf` finding but no `SA5009` finding, only `SA5009` is
-reported as unused. Set `AllowUnused` to skip usage checks, or list checks
-in `AllowNoExplanation` to exempt them from the explanation requirement.
-Use exact analyzer names: an unknown name can't suppress a finding and is
-reported as unused. Configured checks disabled on the command line are
-skipped when checking usage. A bare `//nolint` never suppresses findings
-in glint, and `//nolint:nolintlint` cannot suppress the checker itself.
-
-
-`go.lintFlags` needs the `.` package pattern: for package-scope linting the
-extension runs the linter in the saved file's directory without adding a package
-argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so
-saving a file runs `glint -stdout .` for that package. The "Go: Lint Workspace"
-command (or `"go.lintOnSave": "workspace"`) appends `./...`.
 
 ## Lint in GitHub Actions
 
@@ -199,3 +182,8 @@ accepts any executable name. Point it at a built `glint` binary:
 }
 ```
 
+`go.lintFlags` needs the `.` package pattern: for package-scope linting the
+extension runs the linter in the saved file's directory without adding a package
+argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so
+saving a file runs `glint -stdout .` for that package. The "Go: Lint Workspace"
+command (or `"go.lintOnSave": "workspace"`) appends `./...`.
