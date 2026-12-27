@@ -17,23 +17,19 @@ type Validation struct {
 
 func (cfg Validation) checker(indexer *analysis.Analyzer, analyzers []*analysis.Analyzer) *analysis.Analyzer {
 	cfg.AllowNoExplanation = slices.Clone(cfg.AllowNoExplanation)
-	known := make(map[string]bool, len(analyzers))
-	for _, a := range analyzers {
-		known[a.Name] = true
-	}
+
 	lint := &analysis.Analyzer{
 		Name: "nolintlint", Doc: "check nolint directives",
 		Requires: []*analysis.Analyzer{indexer},
 	}
 	if !cfg.AllowUnused {
+		// Even when only -nolintlint is selected, usage depends on the
+		// entire configured suite. The driver reports only root diagnostics.
 		lint.Requires = append(lint.Requires, analyzers...)
 	}
 	lint.Run = func(pass *analysis.Pass) (any, error) {
 		l := pass.ResultOf[indexer].(*directiveIndex)
-		active := make(map[string]bool)
-		for _, a := range lint.Requires[1:] {
-			active[a.Name] = true
-		}
+
 		// The checker itself is not suppressible, avoiding a circular
 		// definition of whether its own unused suppression was used.
 		for _, file := range l.files {
@@ -50,7 +46,7 @@ func (cfg Validation) checker(indexer *analysis.Analyzer, analyzers []*analysis.
 				}
 				if !cfg.AllowUnused {
 					for _, name := range d.names {
-						if (!known[name] || active[name]) && !d.used[name].Load() {
+						if !d.used[name].Load() {
 							pass.Reportf(d.pos, "unused nolint directive for %s", name)
 						}
 					}

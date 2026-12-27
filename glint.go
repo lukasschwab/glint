@@ -54,9 +54,6 @@ func MainWithOptions(options Options, analyzers ...*analysis.Analyzer) {
 		return
 	}
 	if hasConfigArgument(os.Args[1:]) {
-		if options.ValidateDirectives != nil && !options.ValidateDirectives.AllowUnused {
-			limitValidation(analyzers, os.Args[1:])
-		}
 		unitchecker.Main(vetx.Analyzers(analyzers, os.Args[1:])...)
 		return
 	}
