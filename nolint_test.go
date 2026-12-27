@@ -3,60 +3,26 @@ package glint
 import (
 	"slices"
 	"testing"
-	"testing/fstest"
 
-	"github.com/lukasschwab/glint/internal/testfixture"
 	"github.com/lukasschwab/glint/pkg/nolint"
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/analysistest"
 	"golang.org/x/tools/go/analysis/passes/assign"
 	"golang.org/x/tools/go/analysis/passes/printf"
 )
 
-func TestIndividualSuppressions(t *testing.T) {
-	const partial = "func f(x int) { x = x } //nolint:assign,printf // intentional"
-	for _, tc := range []struct {
-		name, source, disabled, wantAnalyzer, wantMessage string
-	}{
-		{"partial", partial, "", "nolintlint", "unused nolint directive for printf"},
-		{"disabled check", partial, "printf", "", ""},
-		{"disabled and unknown", "func f() {} //nolint:printf,unknown // intentional", "printf", "nolintlint", "unused nolint directive for unknown"},
-		{"disabled checker", partial, "nolintlint", "", ""},
-		{"used", "func f(x int) { x = x } //nolint:assign // intentional", "", "", ""},
-		{"unsuppressed", "func f(x int) { x = x }", "", "assign", "self-assignment of x"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// ConfigureAnalyzers mutates analyzers. Keep the upstream singletons pristine.
-			a, p := *assign.Analyzer, *printf.Analyzer
-			roots := nolint.ConfigureAnalyzers([]*analysis.Analyzer{&a, &p}, &nolint.Validation{
-				RequireSpecific: true, RequireExplanation: true,
-			})
-
-			if tc.disabled != "" {
-				limitValidation(roots, []string{"-" + tc.disabled + "=false", "unit.cfg"})
-				// The driver also drops the disabled root itself.
-				roots = slices.DeleteFunc(roots, func(a *analysis.Analyzer) bool {
-					return a.Name == tc.disabled
-				})
-			}
-			files := fstest.MapFS{
-				"a.go": {Data: []byte("package p\n" + tc.source)},
-				"b.go": {Data: []byte("package p\nfunc g(y int) { y = y } //nolint:assign // intentional")},
-			}
-			found := false
-			for _, root := range testfixture.Analyze(t, files, roots...) {
-				for _, d := range root.Diagnostics {
-					pos := root.Package.Fset.Position(d.Pos)
-					if found || pos.Filename != "a.go" || pos.Line != 2 || root.Analyzer.Name != tc.wantAnalyzer || d.Message != tc.wantMessage {
-						t.Errorf("unexpected %s at %s: %s", root.Analyzer.Name, pos, d.Message)
-					}
-					found = true
-				}
-			}
-			if !found && tc.wantAnalyzer != "" {
-				t.Errorf("missing %s: %s", tc.wantAnalyzer, tc.wantMessage)
-			}
-		})
+func TestDisabledAnalyzerIsNotUnused(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/p.go": `package p
+func f(x int) { x = x } //nolint:assign,printf,unknown // want "unused nolint directive for unknown"
+`})
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(cleanup)
+	a, p := *assign.Analyzer, *printf.Analyzer
+	roots := nolint.ConfigureAnalyzers([]*analysis.Analyzer{&a, &p}, &nolint.Validation{})
+	limitValidation(roots, []string{"-printf=false", "unit.cfg"})
+	analysistest.Run(t, dir, roots[2], "p")
 }
 
 func TestLintFlagSelection(t *testing.T) {

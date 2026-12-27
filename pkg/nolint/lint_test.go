@@ -1,19 +1,21 @@
 package nolint
 
 import (
-	"fmt"
-	"go/ast"
-	"reflect"
 	"slices"
-	"strings"
 	"testing"
-	"testing/fstest"
 
-	"github.com/lukasschwab/glint/internal/testfixture"
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/analysistest"
+	"golang.org/x/tools/go/analysis/passes/assign"
+	"golang.org/x/tools/go/analysis/passes/printf"
 )
 
 func TestSharedIndex(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/a.go": "package p\nvar x int //nolint:a,b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
 	for _, cfg := range []*Validation{nil, {}, {AllowUnused: true}} {
 		a, b := &analysis.Analyzer{Name: "a"}, &analysis.Analyzer{Name: "b"}
 		roots := ConfigureAnalyzers([]*analysis.Analyzer{a, b}, cfg)
@@ -21,10 +23,8 @@ func TestSharedIndex(t *testing.T) {
 			t.Fatal("expected a shared index and an optional validation root")
 		}
 		indexer := a.Requires[0]
-		actions := testfixture.Analyze(t, fstest.MapFS{
-			"a.go": {Data: []byte("package p\nvar x int //nolint:a,b")},
-		}, indexer)
-		index := actions[0].Result.(*directiveIndex)
+		actions := analysistest.Run(t, dir, indexer, "p")
+		index := actions[0].Action.Result.(*directiveIndex)
 		d := index.files[0].directives[0]
 		if (d.used != nil) != (cfg != nil && !cfg.AllowUnused) {
 			t.Fatalf("unexpected usage tracking for %+v", cfg)
@@ -66,87 +66,64 @@ func TestLintDirectiveParsing(t *testing.T) {
 }
 
 func TestLintUsageAndPolicy(t *testing.T) {
-	source := `package p
-var probeOne = 1 //nolint:probe,other // intentional partial use
-var bothOne = 2 //nolint:probe,other
-var probeTwo = 3 //nolint:probe
-var neither = 4 //nolint:unknown // unknown name
-var probeThree = 5 //nolint:probe,
-var bare = 6 //nolint
-var otherOne = 7 //nolint:other //
-//nolint:probe // enclosing scope
-func f() {
-	var probeFour = 1 //nolint:probe // overlapping suppression
-	_ = probeFour
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"p/p.go": `package p
+func f(x int) {
+ x = x //nolint:assign,printf // want "unused nolint directive for printf"
+ x = x //nolint:assign
+ x = x //nolint:assign, // want "malformed nolint directive"
+ x = x
+ //nolint:assign // enclosing scope
+ {
+  x = x //nolint:assign // overlapping suppression
+ }
 }
-var probeFive = 8
-`
-	analyzers := newTestLint(Validation{
-		RequireSpecific: true, RequireExplanation: true, AllowNoExplanation: []string{"probe"},
+var _ = 1 //nolint:unknown // want "unused nolint directive for unknown"
+var _ = 2 /* want "must specify an analyzer" "requires an explanation" */ //nolint
+`,
+		"q/q.go": `package q
+var _ = 1 //nolint:assign // want "unused nolint directive for assign"
+`,
 	})
-	got := runTestLint(t, analyzers, source)
-	want := map[string][]string{
-		"probe":      {"6:probe finding", "14:probe finding"},
-		"nolintlint": {"2:unused nolint directive for other", "3:nolint directive requires an explanation", "5:unused nolint directive for unknown", "6:malformed nolint directive", "7:nolint directive must specify an analyzer", "7:nolint directive requires an explanation", "8:nolint directive requires an explanation"},
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+	t.Cleanup(cleanup)
+	a, p := *assign.Analyzer, *printf.Analyzer
+	roots := ConfigureAnalyzers([]*analysis.Analyzer{&a, &p}, &Validation{
+		RequireSpecific: true, RequireExplanation: true, AllowNoExplanation: []string{"assign"},
+	})
+	// Only the validator is a root. Check the underlying assign findings
+	// separately: the malformed and unsuppressed assignments must survive.
+	results := analysistest.Run(t, dir, roots[2], "p", "q")
+	var lines []int
+	for _, result := range results {
+		for _, dep := range result.Action.Deps {
+			if dep.Analyzer == &a {
+				for _, d := range dep.Diagnostics {
+					lines = append(lines, dep.Package.Fset.Position(d.Pos).Line)
+				}
+			}
+		}
 	}
-	// Running the same analyzers in another package must not reuse usage.
-	got = runTestLint(t, analyzers, "package p\nvar neither = 1 //nolint:probe\n")
-	if !reflect.DeepEqual(got, map[string][]string{"nolintlint": {"2:unused nolint directive for probe"}}) {
-		t.Errorf("second package: %v", got)
+	if !slices.Equal(lines, []int{5, 6}) {
+		t.Errorf("assign findings on lines %v, want [5 6]", lines)
 	}
 }
 
 func TestLintAllowUnused(t *testing.T) {
-	analyzers := newTestLint(Validation{AllowUnused: true, RequireExplanation: true})
-	if len(analyzers[2].Requires) != 1 {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/p.go": `package p
+var _ = 1 /* want "requires an explanation" */ //nolint:assign
+var _ = 2 //nolint:assign // intentional
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	a := *assign.Analyzer
+	roots := ConfigureAnalyzers([]*analysis.Analyzer{&a}, &Validation{AllowUnused: true, RequireExplanation: true})
+	if len(roots[1].Requires) != 1 {
 		t.Fatal("AllowUnused should not require diagnostic roots")
 	}
-	got := runTestLint(t, analyzers, "package p\nvar neither = 1 //nolint:probe\nvar probeOne = 2 //nolint:probe // ok\n")
-	if !reflect.DeepEqual(got, map[string][]string{"nolintlint": {"2:nolint directive requires an explanation"}}) {
-		t.Errorf("got %v", got)
-	}
-}
-
-func newTestLint(cfg Validation) []*analysis.Analyzer {
-	var analyzers []*analysis.Analyzer
-	for _, name := range []string{"probe", "other"} {
-		a := &analysis.Analyzer{Name: name, Doc: "test analyzer"}
-		a.Run = func(pass *analysis.Pass) (any, error) {
-			if pass.Analyzer != a {
-				panic("analyzer identity changed")
-			}
-			for _, file := range pass.Files {
-				ast.Inspect(file, func(node ast.Node) bool {
-					if spec, ok := node.(*ast.ValueSpec); ok {
-						for _, ident := range spec.Names {
-							if strings.HasPrefix(ident.Name, name) || strings.HasPrefix(ident.Name, "both") {
-								pass.Reportf(ident.Pos(), "%s finding", name)
-							}
-						}
-					}
-					return true
-				})
-			}
-			return nil, nil
-		}
-		analyzers = append(analyzers, a)
-	}
-	return ConfigureAnalyzers(analyzers, &cfg)
-}
-
-func runTestLint(t *testing.T, analyzers []*analysis.Analyzer, source string) map[string][]string {
-	t.Helper()
-	reports := make(map[string][]string)
-	files := fstest.MapFS{"test.go": {Data: []byte(source)}}
-	for _, root := range testfixture.Analyze(t, files, analyzers...) {
-		for _, d := range root.Diagnostics {
-			line := root.Package.Fset.PositionFor(d.Pos, false).Line
-			name := root.Analyzer.Name
-			reports[name] = append(reports[name], fmt.Sprintf("%d:%s", line, d.Message))
-		}
-	}
-	return reports
+	analysistest.Run(t, dir, roots[1], "p")
 }

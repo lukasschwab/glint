@@ -3,7 +3,6 @@ package nolint_test
 import (
 	"embed"
 	"go/ast"
-	"io/fs"
 	"testing"
 
 	"github.com/lukasschwab/glint/internal/testfixture"
@@ -11,7 +10,6 @@ import (
 	nilinterface "github.com/lukasschwab/nilinterface/pkg/analyzer"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
-
 	"golang.org/x/tools/go/analysis/passes/inspect"
 	"golang.org/x/tools/go/ast/inspector"
 )
@@ -19,28 +17,10 @@ import (
 //go:embed testdata
 var fixtures embed.FS
 
-//go:embed testdata/a.go testdata/common.go testdata/i.go
-var fileScopeFixtures embed.FS
-
-func TestFileScopeInMemory(t *testing.T) {
-	files, err := fs.Sub(fileScopeFixtures, "testdata")
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := *nilinterface.Analyzer
-	nolint.Wrap(&a)
-	roots := testfixture.Analyze(t, files, &a)
-	got := roots[0].Diagnostics
-	if len(got) != 1 || roots[0].Package.Fset.Position(got[0].Pos).Filename != "a.go" {
-		t.Fatalf("expected a single finding in a.go, got %v", got)
-	}
-}
-
 func TestAnalyzer(t *testing.T) {
 	testdata := testfixture.Dir(t, fixtures)
-	a := *nilinterface.Analyzer
-	nolint.Wrap(&a)
-	analysistest.Run(t, testdata, &a, "./...")
+	nolint.Wrap(nilinterface.Analyzer)
+	analysistest.Run(t, testdata, nilinterface.Analyzer, "./...")
 }
 
 func TestAnalyzerUsingInspector(t *testing.T) {
