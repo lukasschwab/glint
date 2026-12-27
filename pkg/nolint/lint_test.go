@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/lukasschwab/glint/internal/testfixture"
 	"golang.org/x/tools/go/analysis"
@@ -20,7 +21,9 @@ func TestSharedIndex(t *testing.T) {
 			t.Fatal("expected a shared index and an optional validation root")
 		}
 		indexer := a.Requires[0]
-		actions := testfixture.Analyze(t, map[string]string{"a.go": "package p\nvar x int //nolint:a,b"}, indexer)
+		actions := testfixture.Analyze(t, fstest.MapFS{
+			"a.go": {Data: []byte("package p\nvar x int //nolint:a,b")},
+		}, indexer)
 		index := actions[0].Result.(*directiveIndex)
 		d := index.files[0].directives[0]
 		if (d.used != nil) != (cfg != nil && !cfg.AllowUnused) {
@@ -137,7 +140,8 @@ func newTestLint(cfg Validation) []*analysis.Analyzer {
 func runTestLint(t *testing.T, analyzers []*analysis.Analyzer, source string) map[string][]string {
 	t.Helper()
 	reports := make(map[string][]string)
-	for _, root := range testfixture.Analyze(t, map[string]string{"test.go": source}, analyzers...) {
+	files := fstest.MapFS{"test.go": {Data: []byte(source)}}
+	for _, root := range testfixture.Analyze(t, files, analyzers...) {
 		for _, d := range root.Diagnostics {
 			line := root.Package.Fset.PositionFor(d.Pos, false).Line
 			name := root.Analyzer.Name

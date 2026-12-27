@@ -5,9 +5,9 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"maps"
+	"io/fs"
 	"runtime"
-	"slices"
+	"strings"
 	"testing"
 
 	"golang.org/x/tools/go/analysis"
@@ -15,22 +15,37 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// Analyze runs the analyzer graph on a self-contained package in memory.
-// Use Dir and analysistest for imports, build constraints, or Pass.ReadFile.
-func Analyze(t *testing.T, sources map[string]string, analyzers ...*analysis.Analyzer) []*checker.Action {
+// Analyze runs the analyzer graph on the self-contained package formed by
+// all .go files at the root of sources. Use fs.Sub to select a directory.
+// The checker does not route Pass.ReadFile through sources. Use Dir and
+// analysistest for file-reading analyzers, imports, or build constraints.
+func Analyze(t *testing.T, sources fs.FS, analyzers ...*analysis.Analyzer) []*checker.Action {
 	t.Helper()
-	files := slices.Sorted(maps.Keys(sources))
-	if len(files) == 0 {
-		t.Fatal("empty test package")
+	entries, err := fs.ReadDir(sources, ".")
+	if err != nil {
+		t.Fatal(err)
 	}
 	fset := token.NewFileSet()
+	var files []string
 	var syntax []*ast.File
-	for _, name := range files {
-		f, err := parser.ParseFile(fset, name, sources[name], parser.ParseComments|parser.SkipObjectResolution)
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") {
+			continue
+		}
+		data, err := fs.ReadFile(sources, name)
 		if err != nil {
 			t.Fatal(err)
 		}
+		f, err := parser.ParseFile(fset, name, data, parser.ParseComments|parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, name)
 		syntax = append(syntax, f)
+	}
+	if len(files) == 0 {
+		t.Fatal("no Go files at fixture root")
 	}
 	info := &types.Info{
 		Types:        make(map[ast.Expr]types.TypeAndValue),

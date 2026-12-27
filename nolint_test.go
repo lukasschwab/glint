@@ -3,6 +3,7 @@ package glint
 import (
 	"slices"
 	"testing"
+	"testing/fstest"
 
 	"github.com/lukasschwab/glint/internal/testfixture"
 	"github.com/lukasschwab/glint/pkg/nolint"
@@ -37,9 +38,9 @@ func TestIndividualSuppressions(t *testing.T) {
 					return a.Name == tc.disabled
 				})
 			}
-			files := map[string]string{
-				"a.go": "package p\n" + tc.source,
-				"b.go": "package p\nfunc g(y int) { y = y } //nolint:assign // intentional",
+			files := fstest.MapFS{
+				"a.go": {Data: []byte("package p\n" + tc.source)},
+				"b.go": {Data: []byte("package p\nfunc g(y int) { y = y } //nolint:assign // intentional")},
 			}
 			found := false
 			for _, root := range testfixture.Analyze(t, files, roots...) {
