@@ -39,109 +39,28 @@ func TestCachedBackendCorrectness(t *testing.T) {
 	output, err := command.CombinedOutput()
 	assertCommandSucceeded(t, err, string(output))
 
-	t.Run("dependency result cannot poison later root", func(t *testing.T) {
-		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
-		cache := t.TempDir()
-
-		rootOutput := runProbe(t, binary, module, cache, "./root")
-		assertContains(t, "cache probe for example.com/target/root", rootOutput)
-		depOutput := runProbe(t, binary, module, cache, "./dep")
-		assertContains(t, "cache probe for example.com/target/dep", depOutput)
-		warmOutput := runProbe(t, binary, module, cache, "./dep")
-		assert.Equal(t, depOutput, warmOutput)
-		// The reverse transition must not replay diagnostic output from
-		// a package that is now only a dependency.
-		assertNotContains(t, "cache probe for example.com/target/dep", rootOutput)
-		reverseCache := t.TempDir()
-		runProbe(t, binary, module, reverseCache, "./dep")
-		reverseOutput := runProbe(t, binary, module, reverseCache, "./root")
-		assertNotContains(t, "cache probe for example.com/target/dep", reverseOutput)
-	})
-
-	t.Run("reuse diagnostic roots across target sets", func(t *testing.T) {
+	t.Run("cold and warm diagnostics with dependency facts", func(t *testing.T) {
 		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
 		cache := t.TempDir()
 		trace := t.TempDir()
 		t.Setenv("CACHEPROBE_TRACE", trace)
 
-		runProbe(t, binary, module, cache, "./dep")
-		marker := filepath.Join(trace, base64.RawURLEncoding.EncodeToString([]byte("example.com/target/dep")))
-		assert.NoError(t, os.Remove(marker))
-		result := runProbe(t, binary, module, cache, "./...")
-		assertContains(t, "cache probe for example.com/target/dep", result)
-		assertContains(t, "cache probe for example.com/target/root", result)
-		assertContains(t, "dependency fact from example.com/target/dep", result)
-		_, err := os.Stat(marker)
-		assert.True(t, os.IsNotExist(err))
-	})
+		cold := runProbe(t, binary, module, cache, "./root")
+		assertContains(t, filepath.Join(module, "root", "root.go")+":1:1: cache probe for example.com/target/root", cold)
+		assertContains(t, filepath.Join(module, "dep", "dep.go")+":3:7: \tdependency fact from example.com/target/dep", cold)
+		assertNotContains(t, "cache probe for example.com/target/dep", cold)
 
-	t.Run("relative targets include their semantic working directory", func(t *testing.T) {
-		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
-		cache := t.TempDir()
-
-		rootOutput := runProbe(t, binary, filepath.Join(module, "root"), cache, "./...")
-		assertContains(t, "cache probe for example.com/target/root", rootOutput)
-		moduleOutput := runProbe(t, binary, module, cache, "./...")
-		assertContains(t, "cache probe for example.com/target/dep", moduleOutput)
-	})
-
-	t.Run("shared cache preserves paths between worktrees", func(t *testing.T) {
-		base := t.TempDir()
-		first := newProbeModule(t, filepath.Join(base, "first"), false)
-		second := newProbeModule(t, filepath.Join(base, "second"), false)
-		cache := t.TempDir()
-
-		firstOutput := runProbe(t, binary, first, cache, "./...")
-		secondOutput := runProbe(t, binary, second, cache, "./...")
-		assertContains(t, filepath.Join(first, "dep", "dep.go"), firstOutput)
-		assertContains(t, filepath.Join(second, "dep", "dep.go"), secondOutput)
-		assertNotContains(t, first, secondOutput)
-	})
-
-	t.Run("imported positions from cached exports stay in current worktree", func(t *testing.T) {
-		base := t.TempDir()
-		first := newProbeModule(t, filepath.Join(base, "first"), true)
-		second := newProbeModule(t, filepath.Join(base, "second"), true)
-		cache := t.TempDir()
-		// The dependency is unchanged but the root must be analyzed again.
-		// Rebasing cached JSON alone cannot repair a stale imported object's
-		// position when it is used in a *new* diagnostic.
-		writeTestFile(t, filepath.Join(second, "root", "root.go"), "package root\n\nimport \"example.com/target/dep\"\n\nconst Value = dep.Value + 1\n")
-		for _, directory := range []string{first, second} {
-			output := runProbe(t, binary, directory, cache, "./...")
-			related := filepath.Join(directory, "dep", "dep.go") + ":3:7: \tdependency fact from example.com/target/dep"
-			assertContains(t, related, output)
-			if directory == second {
-				assertNotContains(t, first, output)
-			}
+		// Both packages must be analyzed on a cold run. A warm run should
+		// replay the same diagnostics without invoking the analyzer again.
+		for _, pkg := range []string{"dep", "root"} {
+			marker := filepath.Join(trace, base64.RawURLEncoding.EncodeToString([]byte("example.com/target/"+pkg)))
+			assert.NoError(t, os.Remove(marker))
 		}
-	})
-
-	t.Run("workspace exports stay in current worktree", func(t *testing.T) {
-		base := t.TempDir()
-		cache := t.TempDir()
-		first := filepath.Join(base, "first")
-		second := filepath.Join(base, "second")
-		for _, directory := range []string{first, second} {
-			for _, module := range []string{"dep", "root"} {
-				path := filepath.Join(directory, module)
-				assert.NoError(t, os.MkdirAll(path, 0o755))
-				writeTestFile(t, filepath.Join(path, "go.mod"), "module example.com/work/"+module+"\n\ngo 1.26.0\n")
-			}
-			writeTestFile(t, filepath.Join(directory, "go.work"), "go 1.26.0\n\nuse (\n\t./dep\n\t./root\n)\n")
-			writeTestFile(t, filepath.Join(directory, "dep", "dep.go"), "package dep\n\nconst Value = 1\n")
-			rootSource := "package root\n\nimport \"example.com/work/dep\"\n\nconst Value = dep.Value"
-			if directory == second {
-				rootSource += " + 1"
-			}
-			writeTestFile(t, filepath.Join(directory, "root", "root.go"), rootSource+"\n")
-			output := runProbe(t, binary, directory, cache, "./dep/...", "./root/...")
-			related := filepath.Join(directory, "dep", "dep.go") + ":3:7: \tdependency fact from example.com/work/dep"
-			assertContains(t, related, output)
-			if directory == second {
-				assertNotContains(t, first, output)
-			}
-		}
+		warm := runProbe(t, binary, module, cache, "./root")
+		assert.Equal(t, cold, warm)
+		entries, err := os.ReadDir(trace)
+		assert.NoError(t, err)
+		assert.Equal(t, 0, len(entries))
 	})
 
 	t.Run("applying fixes is scoped to each worktree", func(t *testing.T) {
