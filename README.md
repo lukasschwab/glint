@@ -79,8 +79,17 @@ reported diagnostics (and therefore their suggested fixes) after the analyzer
 runs. They do not avoid analyzer work or fact production.
 
 `glint`'s nolint grammar is `//nolint:analyzer[, analyzer...] [// explanation]`.
-Names in nolint directives must exactly match an analyzer, but whitespace around
-names is ignored.
+Use the exact, case-sensitive name of each analyzer reporting a finding.
+`glint` ignores whitespace around names. For example:
+
+| Linter | Finding | glint directive |
+|:--- |:--- |:--- |
+| `govet` | Format argument mismatch | `//nolint:printf` |
+| `staticcheck` | Format argument mismatch | `//nolint:SA5009` |
+| `unused` | Unused declaration | `//nolint:U1000` |
+
+Directives stack: `//nolint:printf,SA5009` suppresses *both* `printf` and
+`SA5009`.
 
 - A directive on the same line as source code covers only that line.
 - A directive before a function, declaration, or statement covers that node's
@@ -112,11 +121,19 @@ func lookup(m map[string]*int, key string) {
 }
 ```
 
-`go.lintFlags` needs the `.` package pattern: for package-scope linting the
-extension runs the linter in the saved file's directory without adding a package
-argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so
-saving a file runs `glint -stdout .` for that package. The "Go: Lint Workspace"
-command (or `"go.lintOnSave": "workspace"`) appends `./...`.
+To diagnose unused or unjustified `nolint` directives — analogous to
+`nolintlint` — provide the `ValidateDirectives` option where you construct
+`glint`:
+
+```go
+// Import "github.com/lukasschwab/glint/pkg/nolint".
+glint.MainWithOptions(glint.Options{
+	ValidateDirectives: &nolint.Validation{
+		RequireSpecific:    true,
+		RequireExplanation: true,
+	},
+}, golangci.DefaultAnalyzers()...)
+```
 
 ## Lint in GitHub Actions
 
@@ -165,3 +182,8 @@ accepts any executable name. Point it at a built `glint` binary:
 }
 ```
 
+`go.lintFlags` needs the `.` package pattern: for package-scope linting the
+extension runs the linter in the saved file's directory without adding a package
+argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so
+saving a file runs `glint -stdout .` for that package. The "Go: Lint Workspace"
+command (or `"go.lintOnSave": "workspace"`) appends `./...`.

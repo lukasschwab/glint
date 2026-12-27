@@ -4,12 +4,14 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/peterldowns/testy/assert"
 	"github.com/peterldowns/testy/check"
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/analysistest"
 )
 
 func TestParseDirective(t *testing.T) {
@@ -26,9 +28,10 @@ func TestParseDirective(t *testing.T) {
 		{"//nolint:file:probe", "probe", false},
 		{"//nolint:prober", "probe", false},
 	} {
-		got := suppressesAnalyzer(test.comment, test.analyzer)
+		d, _ := parseDirective(test.comment)
+		got := slices.Contains(d.names, test.analyzer)
 		if !check.Equal(t, test.matches, got) {
-			t.Logf("suppressesAnalyzer(%q, %q)", test.comment, test.analyzer)
+			t.Logf("parseDirective(%q) contains %q", test.comment, test.analyzer)
 		}
 	}
 }
@@ -48,8 +51,8 @@ func TestTrailingDirectiveOnBlockOpenerDoesNotAttachForward(t *testing.T) {
 		return true
 	})
 	assert.NotNil(t, call)
-	index := newIndex([]*ast.File{file}, fset, "probe")
-	assert.False(t, index.suppresses(call.Pos()))
+	index := buildIndex([]*ast.File{file}, fset, false)
+	assert.False(t, index.matches(call.Pos(), "probe"))
 }
 
 func TestFileScopeIncludesTrailingComments(t *testing.T) {
@@ -57,8 +60,8 @@ func TestFileScopeIncludesTrailingComments(t *testing.T) {
 	file, err := parser.ParseFile(fset, "test.go", "//nolint:probe\npackage p\nvar Value = 1\n// trailing comment\n", parser.ParseComments)
 	assert.NoError(t, err)
 	tokenFile := fset.File(file.Pos())
-	index := newIndex([]*ast.File{file}, fset, "probe")
-	assert.True(t, index.suppresses(token.Pos(tokenFile.Base()+tokenFile.Size())))
+	index := buildIndex([]*ast.File{file}, fset, false)
+	assert.True(t, index.matches(token.Pos(tokenFile.Base()+tokenFile.Size()), "probe"))
 }
 
 func TestWrapRestoresReporterAndDoesNotSuppressInvalidPosition(t *testing.T) {
@@ -135,4 +138,64 @@ func TestWrapFiltersSuggestedFixesWithTheirDiagnostics(t *testing.T) {
 	edits := reports[0].SuggestedFixes[0].TextEdits
 	assert.GreaterThan(t, len(edits), 0)
 	assert.Equal(t, "replace-2", string(edits[0].NewText))
+}
+
+func TestSharedIndex(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/a.go": "package p\nvar x int //nolint:a,b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	for _, cfg := range []*Validation{nil, {}, {AllowUnused: true}} {
+		a, b := &analysis.Analyzer{Name: "a"}, &analysis.Analyzer{Name: "b"}
+		roots := []*analysis.Analyzer{a, b}
+		directives := New()
+		directives.AttenuateAnalyzers(roots)
+		if a.Requires[0] != b.Requires[0] {
+			t.Fatal("expected a shared index")
+		}
+		indexer := a.Requires[0]
+		if cfg != nil && directives.Validator(roots, *cfg).Requires[0] != indexer {
+			t.Fatal("validator must use the same index as suppression")
+		}
+		actions := analysistest.Run(t, dir, indexer, "p")
+		index := actions[0].Action.Result.(*directiveIndex)
+		d := index.files[0].directives[0]
+		if (d.used != nil) != (cfg != nil && !cfg.AllowUnused) {
+			t.Fatalf("unexpected usage tracking for %+v", cfg)
+		}
+	}
+}
+
+func TestLintDirectiveParsing(t *testing.T) {
+	for _, tc := range []struct {
+		text        string
+		names       []string
+		explanation string
+		malformed   bool
+		candidate   bool
+	}{
+		{"//nolint:probe", []string{"probe"}, "", false, true},
+		{"//nolint: probe, other // reason", []string{"probe", "other"}, "reason", false, true},
+		{"//nolint:probe //   ", []string{"probe"}, "", false, true},
+		{"//nolint", nil, "", false, true},
+		{"//nolint // reason", nil, "reason", false, true},
+		{"//nolint:", nil, "", true, true},
+		{"//nolint:probe,", nil, "", true, true},
+		{"//nolint:probe,,other", nil, "", true, true},
+		{"//nolint:probe typo", nil, "", true, true},
+		{"//nolint:probe,probe", []string{"probe"}, "", true, true},
+		{"//nolint:probe,other:extra", []string{"probe", "other:extra"}, "", true, true},
+		{"//nolint :probe", nil, "", true, true},
+		{"// nolint:probe", nil, "", true, true},
+		{"//nolinting:probe", nil, "", false, false},
+		{"// nolint directives are useful", nil, "", false, false},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			d, ok := parseDirective(tc.text)
+			if ok != tc.candidate || !slices.Equal(d.names, tc.names) || d.malformed != tc.malformed || d.explanation != tc.explanation {
+				t.Errorf("directive=%+v, candidate=%t", d, ok)
+			}
+		})
+	}
 }

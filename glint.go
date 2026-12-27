@@ -26,12 +26,26 @@ import (
 // delegated to go vet so compilation, facts, and diagnostics all use Go's
 // content-addressed build cache.
 func Main(analyzers ...*analysis.Analyzer) {
+	MainWithOptions(Options{}, analyzers...)
+}
+
+// Options controls optional checks performed by the driver.
+type Options struct {
+	// ValidateDirectives enables nolintlint. Nil still honors suppressions.
+	ValidateDirectives *nolint.Validation
+}
+
+// MainWithOptions runs Main with the supplied options. It configures
+// analyzers in place; pass each analyzer only once.
+func MainWithOptions(options Options, analyzers ...*analysis.Analyzer) {
 	progname := filepath.Base(os.Args[0])
 	log.SetFlags(0)
 	log.SetPrefix(progname + ": ")
 
-	for _, analyzer := range analyzers {
-		nolint.Wrap(analyzer)
+	directives := nolint.New()
+	directives.AttenuateAnalyzers(analyzers)
+	if cfg := options.ValidateDirectives; cfg != nil {
+		analyzers = append(analyzers, directives.Validator(analyzers, *cfg))
 	}
 	if err := analysis.Validate(analyzers); err != nil {
 		log.Fatal(err)

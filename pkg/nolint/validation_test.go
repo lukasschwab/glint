@@ -1,0 +1,80 @@
+package nolint
+
+import (
+	"slices"
+	"testing"
+
+	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/analysistest"
+	"golang.org/x/tools/go/analysis/passes/assign"
+	"golang.org/x/tools/go/analysis/passes/printf"
+)
+
+func TestLintUsageAndPolicy(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"p/p.go": `package p
+func f(x int) {
+ x = x //nolint:assign,printf // want "unused nolint directive for printf"
+ x = x //nolint:assign
+ x = x //nolint:assign, // want "malformed nolint directive"
+ x = x
+ //nolint:assign // enclosing scope
+ {
+  x = x //nolint:assign // overlapping suppression
+ }
+}
+var _ = 1 //nolint:unknown // want "unused nolint directive for unknown"
+var _ = 2 /* want "must specify an analyzer" "requires an explanation" */ //nolint
+`,
+		"q/q.go": `package q
+var _ = 1 //nolint:assign // want "unused nolint directive for assign"
+`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	a, p := *assign.Analyzer, *printf.Analyzer
+	roots := []*analysis.Analyzer{&a, &p}
+	directives := New()
+	directives.AttenuateAnalyzers(roots)
+	validator := directives.Validator(roots, Validation{
+		RequireSpecific: true, RequireExplanation: true, AllowNoExplanation: []string{"assign"},
+	})
+	// Only the validator is a root. Check the underlying assign findings
+	// separately: the malformed and unsuppressed assignments must survive.
+	results := analysistest.Run(t, dir, validator, "p", "q")
+	var lines []int
+	for _, result := range results {
+		for _, dep := range result.Action.Deps {
+			if dep.Analyzer == &a {
+				for _, d := range dep.Diagnostics {
+					lines = append(lines, dep.Package.Fset.Position(d.Pos).Line)
+				}
+			}
+		}
+	}
+	if !slices.Equal(lines, []int{5, 6}) {
+		t.Errorf("assign findings on lines %v, want [5 6]", lines)
+	}
+}
+
+func TestLintAllowUnused(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/p.go": `package p
+var _ = 1 /* want "requires an explanation" */ //nolint:assign
+var _ = 2 //nolint:assign // intentional
+`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	a := *assign.Analyzer
+	roots := []*analysis.Analyzer{&a}
+	directives := New()
+	directives.AttenuateAnalyzers(roots)
+	validator := directives.Validator(roots, Validation{AllowUnused: true, RequireExplanation: true})
+	if len(validator.Requires) != 1 {
+		t.Fatal("AllowUnused should not require diagnostic roots")
+	}
+	analysistest.Run(t, dir, validator, "p")
+}
