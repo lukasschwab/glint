@@ -43,9 +43,9 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
 		cache := t.TempDir()
 		trace := t.TempDir()
-		t.Setenv("CACHEPROBE_TRACE", trace)
+		env := []string{"GOCACHE=" + cache, "CACHEPROBE_TRACE=" + trace}
 
-		cold := runProbe(t, binary, module, cache, "./root")
+		cold := runProbe(t, binary, module, env, "./root")
 		assertContains(t, filepath.Join(module, "root", "root.go")+":1:1: cache probe for example.com/target/root", cold)
 		assertContains(t, filepath.Join(module, "dep", "dep.go")+":3:7: \tdependency fact from example.com/target/dep", cold)
 		assertNotContains(t, "cache probe for example.com/target/dep", cold)
@@ -56,7 +56,7 @@ func TestCachedBackendCorrectness(t *testing.T) {
 			marker := filepath.Join(trace, base64.RawURLEncoding.EncodeToString([]byte("example.com/target/"+pkg)))
 			assert.NoError(t, os.Remove(marker))
 		}
-		warm := runProbe(t, binary, module, cache, "./root")
+		warm := runProbe(t, binary, module, env, "./root")
 		assert.Equal(t, cold, warm)
 		entries, err := os.ReadDir(trace)
 		assert.NoError(t, err)
@@ -72,7 +72,7 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		const edited = "package dep\n\nconst Value = 99\n"
 		firstFile := filepath.Join(first, "dep", "dep.go")
 		for _, directory := range []string{first, second} {
-			output, err := executeProbe(binary, directory, cache, "-trimpath", "-fix", "./dep")
+			output, err := executeProbe(binary, directory, []string{"GOCACHE=" + cache}, "-trimpath", "-fix", "./dep")
 			assertCommandSucceeded(t, err, output)
 			content, err := os.ReadFile(filepath.Join(directory, "dep", "dep.go"))
 			assert.NoError(t, err)
@@ -128,9 +128,9 @@ func writeTestFile(t *testing.T, filename, content string) {
 	assert.NoError(t, os.WriteFile(filename, []byte(content), 0o644))
 }
 
-func runProbe(t *testing.T, binary, directory, cache string, patterns ...string) string {
+func runProbe(t *testing.T, binary, directory string, env []string, patterns ...string) string {
 	t.Helper()
-	output, err := executeProbe(binary, directory, cache, patterns...)
+	output, err := executeProbe(binary, directory, env, patterns...)
 	if !check.True(t, isDiagnosticExit(err)) {
 		t.Logf("run cacheprobe: expected exit code 3, got %v\n%s", err, output)
 		t.FailNow()
@@ -138,11 +138,11 @@ func runProbe(t *testing.T, binary, directory, cache string, patterns ...string)
 	return output
 }
 
-func executeProbe(binary, directory, cache string, patterns ...string) (string, error) {
+func executeProbe(binary, directory string, env []string, patterns ...string) (string, error) {
 	args := append([]string{"-stdout"}, patterns...)
 	command := exec.Command(binary, args...)
 	command.Dir = directory
-	command.Env = environmentWith(os.Environ(), "GOCACHE", cache)
+	command.Env = append(command.Environ(), env...)
 	var output bytes.Buffer
 	command.Stdout = &output
 	command.Stderr = &output
@@ -153,17 +153,6 @@ func executeProbe(binary, directory, cache string, patterns ...string) (string, 
 func isDiagnosticExit(err error) bool {
 	var exitError *exec.ExitError
 	return errors.As(err, &exitError) && exitError.ExitCode() == 3
-}
-
-func environmentWith(environment []string, name, value string) []string {
-	prefix := name + "="
-	result := make([]string, 0, len(environment)+1)
-	for _, item := range environment {
-		if !strings.HasPrefix(item, prefix) {
-			result = append(result, item)
-		}
-	}
-	return append(result, prefix+value)
 }
 
 func TestCancellationTerminatesSubprocessTree(t *testing.T) {
@@ -207,7 +196,7 @@ func TestRunsAfterCancellationStillReport(t *testing.T) {
 
 	command := exec.Command(binary, "-stdout", "./fast", "./slow")
 	command.Dir = module
-	command.Env = environmentWith(os.Environ(), "GOCACHE", cache)
+	command.Env = append(command.Environ(), "GOCACHE="+cache)
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
 	command.Stderr = &stderr
@@ -229,9 +218,11 @@ func cancelRun(t *testing.T, binary, directory, cache string, sig syscall.Signal
 	marker := filepath.Join(t.TempDir(), "started")
 	command := exec.Command(binary, "-stdout", "./fast", "./slow")
 	command.Dir = directory
-	command.Env = environmentWith(os.Environ(), "GOCACHE", cache)
-	command.Env = environmentWith(command.Env, "CANCELTOOL_STARTED", marker)
-	command.Env = environmentWith(command.Env, "CANCELTOOL_SLEEP", "30s")
+	command.Env = append(command.Environ(),
+		"GOCACHE="+cache,
+		"CANCELTOOL_STARTED="+marker,
+		"CANCELTOOL_SLEEP=30s",
+	)
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
 	command.Stderr = &stderr
