@@ -10,12 +10,26 @@ import (
 	nilinterface "github.com/lukasschwab/nilinterface/pkg/analyzer"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
+	"golang.org/x/tools/go/analysis/passes/assign"
 	"golang.org/x/tools/go/analysis/passes/inspect"
 	"golang.org/x/tools/go/ast/inspector"
 )
 
 //go:embed testdata
 var fixtures embed.FS
+
+func TestFileScopeInMemory(t *testing.T) {
+	a := *assign.Analyzer
+	nolint.Wrap(&a)
+	roots := testfixture.Analyze(t, map[string]string{
+		"a.go": "//nolint:assign\npackage p\nfunc f(x int) { x = x }",
+		"b.go": "package p\nfunc g(x int) { x = x }",
+	}, &a)
+	got := roots[0].Diagnostics
+	if len(got) != 1 || roots[0].Package.Fset.Position(got[0].Pos).Filename != "b.go" {
+		t.Fatalf("expected a single finding in b.go, got %v", got)
+	}
+}
 
 func TestAnalyzer(t *testing.T) {
 	testdata := testfixture.Dir(t, fixtures)

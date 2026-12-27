@@ -3,14 +3,12 @@ package nolint
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
+	"github.com/lukasschwab/glint/internal/testfixture"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -160,46 +158,15 @@ func newTestLint(cfg LintConfig) []*analysis.Analyzer {
 	return EnableLint(analyzers, cfg)
 }
 
-// Run the shared prerequisite, concurrent analyzer roots, and then the final
-// checker with the same pass shape and ordering as a real analysis driver.
 func runTestLint(t *testing.T, analyzers []*analysis.Analyzer, source string) map[string][]string {
 	t.Helper()
-	if err := analysis.Validate(analyzers); err != nil {
-		t.Fatal(err)
-	}
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "test.go", source, parser.ParseComments)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lint := analyzers[len(analyzers)-1]
-	indexer := lint.Requires[0]
-	base := analysis.Pass{Fset: fset, Files: []*ast.File{file}}
-	result, err := indexer.Run(&base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var mu sync.Mutex
 	reports := make(map[string][]string)
-	run := func(a *analysis.Analyzer) {
-		pass := base
-		pass.Analyzer = a
-		pass.ResultOf = map[*analysis.Analyzer]any{indexer: result}
-		pass.Report = func(d analysis.Diagnostic) {
-			mu.Lock()
-			defer mu.Unlock()
-			line := fset.PositionFor(d.Pos, false).Line
-			reports[a.Name] = append(reports[a.Name], fmt.Sprintf("%d:%s", line, d.Message))
-		}
-		if _, err := a.Run(&pass); err != nil {
-			t.Error(err)
+	for _, root := range testfixture.Analyze(t, map[string]string{"test.go": source}, analyzers...) {
+		for _, d := range root.Diagnostics {
+			line := root.Package.Fset.PositionFor(d.Pos, false).Line
+			name := root.Analyzer.Name
+			reports[name] = append(reports[name], fmt.Sprintf("%d:%s", line, d.Message))
 		}
 	}
-	var wg sync.WaitGroup
-	for _, a := range analyzers[:len(analyzers)-1] {
-		wg.Go(func() { run(a) })
-	}
-	wg.Wait()
-	run(lint)
 	return reports
 }
