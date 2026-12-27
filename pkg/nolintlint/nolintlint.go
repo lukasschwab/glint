@@ -1,4 +1,8 @@
 // Package nolintlint provides opt-in checking of glint nolint directives.
+//
+// Use individual analyzer names, not golangci-lint groups. For example,
+// a format mismatch may trigger printf (govet) and SA5009 (staticcheck).
+// With //nolint:printf,SA5009 each name must suppress its own finding.
 package nolintlint
 
 import (

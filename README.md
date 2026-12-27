@@ -79,8 +79,17 @@ reported diagnostics (and therefore their suggested fixes) after the analyzer
 runs. They do not avoid analyzer work or fact production.
 
 `glint`'s nolint grammar is `//nolint:analyzer[, analyzer...] [// explanation]`.
-Names in nolint directives must exactly match an analyzer, but whitespace around
-names is ignored.
+Use the exact, case-sensitive name of each analyzer reporting a finding.
+Whitespace around names is ignored. For example:
+
+| golangci-lint linter | Finding | glint directive |
+| --- | --- | --- |
+| `govet` | Format argument mismatch | `//nolint:printf` |
+| `staticcheck` | Format argument mismatch | `//nolint:SA5009` |
+| `unused` | Unused declaration | `//nolint:U1000` |
+
+If both format checks report the same call, use `//nolint:printf,SA5009`.
+Other checks in `govet` and `staticcheck` still apply.
 
 - A directive on the same line as source code covers only that line.
 - A directive before a function, declaration, or statement covers that node's
@@ -127,8 +136,8 @@ checks = nolintlint.Enable(checks, nolintlint.Config{
 glint.Main(checks...)
 ```
 
-Usage is checked per name. If `//nolint:printf,assign // legacy code`
-suppresses a `printf` finding but no `assign` finding, only `assign` is
+Usage is checked per analyzer. If `//nolint:printf,SA5009 // legacy code`
+suppresses a `printf` finding but no `SA5009` finding, only `SA5009` is
 reported as unused. Set `AllowUnused` to skip usage checks, or list checks
 in `AllowNoExplanation` to exempt them from the explanation requirement.
 Use exact analyzer names: an unknown name can't suppress a finding and is

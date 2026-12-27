@@ -1,4 +1,7 @@
 // Package nolint filters diagnostics selected by source comments.
+//
+// Directives name individual analyzers, for example //nolint:printf for
+// vet's printf check or //nolint:SA5009 for Staticcheck's format check.
 package nolint
 
 import (
