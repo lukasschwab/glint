@@ -215,7 +215,7 @@ func runUserCommand(args []string) int {
 
 	selectedVersion := strings.TrimSpace(goVersion.String())
 	if versionErr == nil && hasVetCacheBug(selectedVersion) {
-		fmt.Fprintf(os.Stderr, "glint: warning: %s: This version of Go has a known vet cache correctness bug (https://go.dev/issue/81757); use Go 1.27.2 or newer\n", selectedVersion)
+		fmt.Fprintf(os.Stderr, "glint: warning: %s: This version of Go has a known vet cache correctness bug (https://go.dev/issue/81757); use Go 1.26.9+ on the 1.26 line or Go 1.27.2+\n", selectedVersion)
 	}
 
 	if stderr.Len() > 0 {
