@@ -11,6 +11,7 @@ import (
 	"github.com/peterldowns/testy/assert"
 	"github.com/peterldowns/testy/check"
 	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/analysistest"
 )
 
 func TestParseDirective(t *testing.T) {
@@ -137,4 +138,64 @@ func TestWrapFiltersSuggestedFixesWithTheirDiagnostics(t *testing.T) {
 	edits := reports[0].SuggestedFixes[0].TextEdits
 	assert.GreaterThan(t, len(edits), 0)
 	assert.Equal(t, "replace-2", string(edits[0].NewText))
+}
+
+func TestSharedIndex(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/a.go": "package p\nvar x int //nolint:a,b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	for _, cfg := range []*Validation{nil, {}, {AllowUnused: true}} {
+		a, b := &analysis.Analyzer{Name: "a"}, &analysis.Analyzer{Name: "b"}
+		roots := []*analysis.Analyzer{a, b}
+		directives := New()
+		directives.AttenuateAnalyzers(roots)
+		if a.Requires[0] != b.Requires[0] {
+			t.Fatal("expected a shared index")
+		}
+		indexer := a.Requires[0]
+		if cfg != nil && directives.Validator(roots, *cfg).Requires[0] != indexer {
+			t.Fatal("validator must use the same index as suppression")
+		}
+		actions := analysistest.Run(t, dir, indexer, "p")
+		index := actions[0].Action.Result.(*directiveIndex)
+		d := index.files[0].directives[0]
+		if (d.used != nil) != (cfg != nil && !cfg.AllowUnused) {
+			t.Fatalf("unexpected usage tracking for %+v", cfg)
+		}
+	}
+}
+
+func TestLintDirectiveParsing(t *testing.T) {
+	for _, tc := range []struct {
+		text        string
+		names       []string
+		explanation string
+		malformed   bool
+		candidate   bool
+	}{
+		{"//nolint:probe", []string{"probe"}, "", false, true},
+		{"//nolint: probe, other // reason", []string{"probe", "other"}, "reason", false, true},
+		{"//nolint:probe //   ", []string{"probe"}, "", false, true},
+		{"//nolint", nil, "", false, true},
+		{"//nolint // reason", nil, "reason", false, true},
+		{"//nolint:", nil, "", true, true},
+		{"//nolint:probe,", nil, "", true, true},
+		{"//nolint:probe,,other", nil, "", true, true},
+		{"//nolint:probe typo", nil, "", true, true},
+		{"//nolint:probe,probe", []string{"probe"}, "", true, true},
+		{"//nolint:probe,other:extra", []string{"probe", "other:extra"}, "", true, true},
+		{"//nolint :probe", nil, "", true, true},
+		{"// nolint:probe", nil, "", true, true},
+		{"//nolinting:probe", nil, "", false, false},
+		{"// nolint directives are useful", nil, "", false, false},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			d, ok := parseDirective(tc.text)
+			if ok != tc.candidate || !slices.Equal(d.names, tc.names) || d.malformed != tc.malformed || d.explanation != tc.explanation {
+				t.Errorf("directive=%+v, candidate=%t", d, ok)
+			}
+		})
+	}
 }

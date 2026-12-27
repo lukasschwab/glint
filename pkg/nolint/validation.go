@@ -15,24 +15,28 @@ type Validation struct {
 	AllowUnused        bool     // skip usage tracking and unused-name diagnostics
 }
 
-func (cfg Validation) checker(indexer *analysis.Analyzer, analyzers []*analysis.Analyzer) *analysis.Analyzer {
+// Validator returns a separate analyzer that checks directives against the
+// analyzers wrapped by this Directives instance. Add it as a root after
+// calling AttenuateAnalyzers, before running the suite.
+func (directives *Directives) Validator(analyzers []*analysis.Analyzer, cfg Validation) *analysis.Analyzer {
 	cfg.AllowNoExplanation = slices.Clone(cfg.AllowNoExplanation)
 
 	lint := &analysis.Analyzer{
 		Name: "nolintlint", Doc: "check nolint directives",
-		Requires: []*analysis.Analyzer{indexer},
+		Requires: []*analysis.Analyzer{directives.indexer},
 	}
 	if !cfg.AllowUnused {
 		// Even when only -nolintlint is selected, usage depends on the
 		// entire configured suite. The driver reports only root diagnostics.
+		directives.trackUsage = true
 		lint.Requires = append(lint.Requires, analyzers...)
 	}
 	lint.Run = func(pass *analysis.Pass) (any, error) {
-		l := pass.ResultOf[indexer].(*directiveIndex)
+		index := directives.index(pass)
 
 		// The checker itself is not suppressible, avoiding a circular
 		// definition of whether its own unused suppression was used.
-		for _, file := range l.files {
+		for _, file := range index.files {
 			for _, d := range file.directives {
 				if d.malformed {
 					pass.Reportf(d.pos, "malformed nolint directive")
