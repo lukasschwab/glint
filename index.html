@@ -184,11 +184,11 @@
       <article>
         <p><code>glint</code> can be twice as fast as <code>golangci-lint</code> with a warm cache. Have your coding agent try it while you read this article:</p>
         <div class="prompt-block">
-        <pre><code id="agent-prompt"><span class="prompt-intro">Migrate the linter config in this Go project to github.com/lukasschwab/glint and assess its value for our local development and CI:</span>
+        <pre><code id="agent-prompt"><span class="prompt-intro">Migrate this project&#x27;s lint setup to glint (https://lukasschwab.me/glint/) using our existing tools and conventions.</span>
 
-<span class="prompt-item">- Flag any analyzers you couldn't port automatically.</span>
-<span class="prompt-item">- A/B test glint against my prior linter. Lint several times, including interleaved semantically insignificant changes to linted files, and report glint's impact on lint timing for routine development.</span>
-<span class="prompt-item">- Skim the project git history for fixes that could have been caught by a narrowly-tailored lint rule; briefly describe the 1-3 best proposals and how to incorporate their analyzers into glint.</span></code><span class="copy-row"><button class="copy-prompt" type="button" aria-live="polite">Copy to clipboard</button></span></pre>
+<span class="prompt-item">- Match our checks and exclusions. Follow glint&#x27;s examples for any new adapters. Compare findings and locations on real code and temporary violations. Fix discrepancies and explain any remaining gaps.</span>
+<span class="prompt-item">- Time both linters over several runs with and without trivial edits. Would you switch locally? In CI?</span>
+<span class="prompt-item">- Find a past bug a custom check could have caught and sketch how to add it.</span></code><span class="copy-row"><button class="copy-prompt" type="button" aria-live="polite">Copy to clipboard</button></span></pre>
         </div>
         <div class="note-anchor">
           <p>As I wrote<sup><a href="#fn-1" id="ref-1" aria-label="Footnote 1">1</a></sup> last year, customizable linting is one of Go's great strengths. This is truer now that coding agents simplify translating a verbal specification for a lint rule — “no passing nil loggers!” — into a reusable analyzer.</p>
