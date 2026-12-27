@@ -30,9 +30,7 @@ func Main(analyzers ...*analysis.Analyzer) {
 	log.SetFlags(0)
 	log.SetPrefix(progname + ": ")
 
-	for _, analyzer := range analyzers {
-		nolint.Wrap(analyzer)
-	}
+	nolint.WrapAll(analyzers)
 	if err := analysis.Validate(analyzers); err != nil {
 		log.Fatal(err)
 	}
@@ -44,6 +42,7 @@ func Main(analyzers ...*analysis.Analyzer) {
 		return
 	}
 	if hasConfigArgument(os.Args[1:]) {
+		nolint.ConfigureLint(analyzers, os.Args[1:])
 		unitchecker.Main(vetx.Analyzers(analyzers, os.Args[1:])...)
 		return
 	}

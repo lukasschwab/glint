@@ -112,6 +112,34 @@ func lookup(m map[string]*int, key string) {
 }
 ```
 
+### Check `nolint` directives
+
+To flag stale suppressions, pass your configured analyzers to
+`nolintlint.Enable` before calling `glint.Main`:
+
+```go
+// Import "github.com/lukasschwab/glint/pkg/nolintlint".
+checks := golangci.DefaultAnalyzers()
+checks = nolintlint.Enable(checks, nolintlint.Config{
+	RequireSpecific:    true,
+	RequireExplanation: true,
+})
+glint.Main(checks...)
+```
+
+Usage is checked per name. If `//nolint:printf,assign // legacy code`
+suppresses a `printf` finding but no `assign` finding, only `assign` is
+reported as unused. Set `AllowUnused` to skip usage checks, or list checks
+in `AllowNoExplanation` to exempt them from the explanation requirement.
+Use exact analyzer names: an unknown name can't suppress a finding and is
+reported as unused. Configured checks disabled on the command line are
+skipped when checking usage. A bare `//nolint` never suppresses findings
+in glint, and `//nolint:nolintlint` cannot suppress the checker itself.
+
+`Enable` modifies the supplied analyzers in place. Call it once, after
+configuring your checks. Without it, glint continues to suppress diagnostics
+without checking the directives themselves.
+
 `go.lintFlags` needs the `.` package pattern: for package-scope linting the
 extension runs the linter in the saved file's directory without adding a package
 argument, and `glint` requires one. `go.lintOnSave` defaults to `package`, so

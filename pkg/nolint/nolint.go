@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"golang.org/x/tools/go/analysis"
 )
@@ -28,14 +29,14 @@ func Wrap(a *analysis.Analyzer) {
 }
 
 type directiveIndex struct {
-	files []fileDirectives
-	fset  *token.FileSet
+	files    []fileDirectives
+	fset     *token.FileSet
+	analyzer string
 }
 
 type fileDirectives struct {
-	tokenFile *token.File
-	lines     []lineRange
-	scopes    []tokenRange
+	tokenFile  *token.File
+	directives []indexedDirective
 }
 
 type lineRange struct {
@@ -48,42 +49,67 @@ type tokenRange struct {
 	end   token.Pos
 }
 
+// indexedDirective retains its own scope rather than merging overlapping
+// scopes, so every matching directive/name can be credited with suppression.
+type indexedDirective struct {
+	line   lineRange
+	scopes []tokenRange
+	names  []string
+	used   map[string]*atomic.Bool // non-nil only with linting enabled
+}
+
 func newIndex(files []*ast.File, fset *token.FileSet, analyzer string) directiveIndex {
+	index := buildIndex(files, fset, analyzer, nil)
+	index.analyzer = analyzer
+	return index
+}
+
+func buildIndex(files []*ast.File, fset *token.FileSet, analyzer string, lint *lintIndex) directiveIndex {
 	index := directiveIndex{files: make([]fileDirectives, 0, len(files)), fset: fset}
 	for _, file := range files {
 		entry := fileDirectives{tokenFile: fset.File(file.Pos())}
 		var directives []matchedDirective
 		for _, group := range file.Comments {
 			for _, comment := range group.List {
-				if !suppressesAnalyzer(comment.Text, analyzer) {
+				var names []string
+				var used map[string]*atomic.Bool
+				if lint != nil {
+					names, used = lint.add(comment)
+				} else if suppressesAnalyzer(comment.Text, analyzer) {
+					names = []string{analyzer}
+				}
+				if len(names) == 0 {
 					continue
 				}
 				directives = append(directives, matchedDirective{group, comment})
+				entry.directives = append(entry.directives, indexedDirective{names: names, used: used})
 			}
 		}
 		if len(directives) == 0 {
 			continue
 		}
 		codePositions, attached := indexNodes(file, fset, directives)
-		for _, directive := range directives {
+		for i, directive := range directives {
 			groupStart := fset.PositionFor(directive.group.Pos(), false).Line
 			groupEnd := fset.PositionFor(directive.group.End(), false).Line
-			entry.lines = append(entry.lines, lineRange{groupStart, groupEnd})
+			entry.directives[i].line = lineRange{groupStart, groupEnd}
 
 			commentLine := fset.PositionFor(directive.comment.Pos(), false).Line
 			if position, ok := codePositions[commentLine]; ok && position <= directive.comment.Pos() {
 				continue
 			}
-			entry.scopes = append(entry.scopes, attached[directive.group]...)
+			entry.directives[i].scopes = attached[directive.group]
 		}
-		if len(entry.lines) > 0 || len(entry.scopes) > 0 {
-			index.files = append(index.files, entry)
-		}
+		index.files = append(index.files, entry)
 	}
 	return index
 }
 
 func (index directiveIndex) suppresses(pos token.Pos) bool {
+	return index.matches(pos, index.analyzer)
+}
+
+func (index directiveIndex) matches(pos token.Pos, analyzer string) bool {
 	if !pos.IsValid() {
 		return false
 	}
@@ -92,17 +118,25 @@ func (index directiveIndex) suppresses(pos token.Pos) bool {
 			continue
 		}
 		line := index.fset.PositionFor(pos, false).Line
-		if slices.ContainsFunc(entry.lines, func(scope lineRange) bool {
-			return scope.start <= line && line <= scope.end
-		}) {
-			return true
-		}
-		for _, scope := range entry.scopes {
-			if scope.start <= pos && pos <= scope.end {
-				return true
+		matched := false
+		for _, directive := range entry.directives {
+			if !slices.Contains(directive.names, analyzer) {
+				continue
+			}
+			if directive.line.start <= line && line <= directive.line.end ||
+				slices.ContainsFunc(directive.scopes, func(scope tokenRange) bool {
+					return scope.start <= pos && pos <= scope.end
+				}) {
+				if used := directive.used[analyzer]; used != nil {
+					used.Store(true)
+				}
+				matched = true
+				if directive.used == nil {
+					return true
+				}
 			}
 		}
-		return false
+		return matched
 	}
 	return false
 }
@@ -112,26 +146,28 @@ type matchedDirective struct {
 	comment *ast.Comment
 }
 
-func suppressesAnalyzer(comment, analyzer string) bool {
+// directiveNames implements the original suppression grammar. In particular,
+// malformed lists and bare directives do not suppress any diagnostics.
+func directiveNames(comment string) ([]string, bool) {
 	directive, ok := strings.CutPrefix(comment, "//nolint:")
 	if !ok {
-		return false
+		return nil, false
 	}
-	directive = strings.TrimSpace(directive)
-	if end := strings.Index(directive, "//"); end >= 0 {
-		directive = directive[:end]
-	}
-	matches := false
+	directive, _, _ = strings.Cut(strings.TrimSpace(directive), "//")
+	var names []string
 	for name := range strings.SplitSeq(directive, ",") {
 		name = strings.TrimSpace(name)
 		if name == "" || strings.ContainsAny(name, " \t") {
-			return false
+			return nil, false
 		}
-		if name == analyzer {
-			matches = true
-		}
+		names = append(names, name)
 	}
-	return matches
+	return names, true
+}
+
+func suppressesAnalyzer(comment, analyzer string) bool {
+	names, ok := directiveNames(comment)
+	return ok && slices.Contains(names, analyzer)
 }
 
 type attachmentPoint struct {
