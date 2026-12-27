@@ -50,7 +50,8 @@ assess its value for our local development and CI:
 
 Note: `glint` requires Go 1.27.2 or newer, including the Go toolchain it
 invokes to run `go vet`, to avoid a vet cache correctness bug. See
-[Go issue #81757](https://go.dev/issue/81757).
+[Go issue #81757](https://go.dev/issue/81757). Glint warns on stderr when
+the selected Go toolchain is known to have this bug.
 
 ## Auto-fix with `-fix`
 

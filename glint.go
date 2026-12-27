@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"go/version"
 	"io"
 	"log"
 	"os"
@@ -189,6 +190,16 @@ func runUserCommand(args []string) int {
 	}
 	goArgs = append(goArgs, options.args...)
 
+	// Query the toolchain selected in the target module. It may differ from
+	// the toolchain used to build Glint.
+	var goVersion bytes.Buffer
+	versionCommand := exec.Command("go", "env", "GOVERSION")
+	versionCommand.Stdout = &goVersion
+	cancelled, versionErr := process.Run(versionCommand)
+	if cancelled != nil {
+		return process.SignalExitCode(cancelled)
+	}
+
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	command := exec.Command("go", goArgs...)
@@ -200,6 +211,11 @@ func runUserCommand(args []string) int {
 		// The caller abandoned this run, as an IDE does when another lint
 		// starts. Publish neither partial diagnostics nor subprocess stderr.
 		return process.SignalExitCode(cancelled)
+	}
+
+	selectedVersion := strings.TrimSpace(goVersion.String())
+	if versionErr == nil && hasVetCacheBug(selectedVersion) {
+		fmt.Fprintf(os.Stderr, "glint: warning: %s: This version of Go has a known vet cache correctness bug (https://go.dev/issue/81757); use Go 1.27.2 or newer\n", selectedVersion)
 	}
 
 	if stderr.Len() > 0 {
@@ -246,6 +262,17 @@ func runUserCommand(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+func hasVetCacheBug(goVersion string) bool {
+	switch version.Lang(goVersion) {
+	case "go1.26":
+		return version.Compare(goVersion, "go1.26.9") < 0
+	case "go1.27":
+		return version.Compare(goVersion, "go1.27.2") < 0
+	default:
+		return false
+	}
 }
 
 func printUsage(writer io.Writer) {
