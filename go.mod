@@ -1,6 +1,6 @@
 module github.com/lukasschwab/glint
 
-go 1.26.9
+go 1.27.2
 
 require (
 	github.com/ashanbrown/forbidigo/v2 v2.3.0

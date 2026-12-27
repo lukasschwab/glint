@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"go/version"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,13 +31,28 @@ func TestCachedBackendCorrectness(t *testing.T) {
 		t.Skip("builds and runs an integration-test vettool")
 	}
 
+	// The probe runs go vet in target modules that declare an older Go
+	// version. Check the effective toolchain in that context.
+	module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), false)
+	command := exec.Command("go", "env", "GOVERSION")
+	command.Dir = module
+	output, err := command.CombinedOutput()
+	assertCommandSucceeded(t, err, string(output))
+	goVersion := strings.TrimSpace(string(output))
+	if version.Compare(goVersion, "go1.27.2") < 0 {
+		if version.Compare(goVersion, "go1.26.9") < 0 || version.Compare(goVersion, "go1.27") >= 0 {
+			t.Fatalf("%s: This version of Go has a known vet cache correctness bug (https://go.dev/issue/81757); use Go 1.27.2 or newer", goVersion)
+		}
+		t.Fatalf("%s: Glint requires Go 1.27.2 or newer", goVersion)
+	}
+
 	dir := t.TempDir()
 	source := filepath.Join(dir, "main.go")
 	writeTestFile(t, source, cacheProbeSource)
 	binary := filepath.Join(dir, "cacheprobe")
 	// Reuse the build cache for the tool, but isolate each scenario below.
-	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, source)
-	output, err := command.CombinedOutput()
+	command = exec.Command("go", "build", "-buildvcs=false", "-o", binary, source)
+	output, err = command.CombinedOutput()
 	assertCommandSucceeded(t, err, string(output))
 
 	t.Run("dependency result cannot poison later root", func(t *testing.T) {

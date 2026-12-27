@@ -48,8 +48,9 @@ assess its value for our local development and CI:
   to incorporate their analyzers into glint.
 ```
 
-Note: `glint` supports Go 1.26.9+ on the 1.26 release line, or Go 1.27.2 and
-newer. See [Go issue #81757](https://go.dev/issue/81757).
+Note: `glint` requires Go 1.27.2 or newer, including the Go toolchain it
+invokes to run `go vet`, to avoid a vet cache correctness bug. See
+[Go issue #81757](https://go.dev/issue/81757).
 
 ## Auto-fix with `-fix`
 
