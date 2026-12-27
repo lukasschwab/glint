@@ -37,3 +37,24 @@ func TestTestFalseIsRejected(t *testing.T) {
 	assert.Error(t, err)
 	assertContains(t, "not supported", err.Error())
 }
+
+func TestHasVetCacheBug(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		version  string
+		affected bool
+	}{
+		{"go1.26.0", true},
+		{"go1.26.8", true},
+		{"go1.26.9", false},
+		{"go1.27.0", true},
+		{"go1.27.1", true},
+		{"go1.27.2", false},
+		{"go1.28.0", false},
+		{"", false},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			assert.Equal(t, tc.affected, hasVetCacheBug(tc.version))
+		})
+	}
+}
