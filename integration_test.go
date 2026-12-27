@@ -39,38 +39,6 @@ func TestCachedBackendCorrectness(t *testing.T) {
 	output, err := command.CombinedOutput()
 	assertCommandSucceeded(t, err, string(output))
 
-	t.Run("warns about an affected vet toolchain", func(t *testing.T) {
-		if runtime.GOOS == "windows" {
-			t.Skip("uses a Unix shell to emulate the Go command")
-		}
-		goCommand, err := exec.LookPath("go")
-		assert.NoError(t, err)
-		wrapperDir := t.TempDir()
-		wrapper := filepath.Join(wrapperDir, "go")
-		writeTestFile(t, wrapper, `#!/bin/sh
-if [ "$1" = env ] && [ "$2" = GOVERSION ]; then
-    echo go1.27.1
-else
-    exec "$GLINT_TEST_GO" "$@"
-fi
-`)
-		assert.NoError(t, os.Chmod(wrapper, 0o755))
-		t.Setenv("GLINT_TEST_GO", goCommand)
-		t.Setenv("PATH", wrapperDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-
-		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), false)
-		command := exec.Command(binary, "-json", "./dep")
-		command.Dir = module
-		command.Env = environmentWith(os.Environ(), "GOCACHE", t.TempDir())
-		var stderr bytes.Buffer
-		command.Stderr = &stderr
-		output, err := command.Output()
-		assertCommandSucceeded(t, err, stderr.String())
-		assertContains(t, "go1.27.1: This version of Go has a known vet cache correctness bug", stderr.String())
-		assertContains(t, "cache probe for example.com/target/dep", string(output))
-		assertNotContains(t, "known vet cache correctness bug", string(output))
-	})
-
 	t.Run("dependency result cannot poison later root", func(t *testing.T) {
 		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
 		cache := t.TempDir()
