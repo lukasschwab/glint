@@ -10,6 +10,54 @@ import (
 	"golang.org/x/tools/go/analysis/passes/printf"
 )
 
+func TestLineDirectiveSuppression(t *testing.T) {
+	t.Parallel()
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"p/source.go": `package p
+var A int //nolint:assign
+//nolint:assign
+func source() {
+	println(A)
+}
+var B int
+`,
+		"p/generated.go": `package p
+func generated(x int) {
+//line source.go:2
+x = x
+//line source.go:5:2
+x = x
+//line source.go:4
+x = x
+//line source.go:7
+x = x //nolint:assign // want "unused nolint directive for assign"
+//line other.tmpl:10
+x = x //nolint:assign
+}
+`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+
+	a := *assign.Analyzer
+	roots := []*analysis.Analyzer{&a}
+	directives := New()
+	directives.AttenuateAnalyzers(roots)
+	validator := directives.Validator(roots, Validation{})
+	results := analysistest.Run(t, dir, validator, "p")
+	for _, dep := range results[0].Action.Deps {
+		if dep.Analyzer == &a {
+			if len(dep.Diagnostics) != 1 || dep.Package.Fset.Position(dep.Diagnostics[0].Pos).Line != 7 {
+				t.Errorf("expected only the assignment mapped to source.go:7, got %v", dep.Diagnostics)
+			}
+			return
+		}
+	}
+	t.Fatal("missing assign prerequisite")
+}
+
 func TestLintUsageAndPolicy(t *testing.T) {
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
 		"p/p.go": `package p
