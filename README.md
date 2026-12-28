@@ -5,28 +5,7 @@ agent-friendly.* To use it, add a small Go submodule that compiles the
 analyzers you want into a standalone binary. [Read the announcement and
 benchmarks.](https://lukasschwab.me/glint/)
 
-<details><summary>Use <code>glint</code> as a drop-in replacement for <code>golangci-lint</code>...</summary>
-
-```go
-package main
-
-import (
-	"github.com/lukasschwab/glint"
-	"github.com/lukasschwab/glint/pkg/golangci"
-)
-
-func main() {
-	// Add any analyzers you like. This set reflects golangci-lint defaults.
-	glint.Main(golangci.DefaultAnalyzers()...)
-}
-```
-
-</details>
-
-Add, remove, and configure analyzers in Go instead of YAML. See
-[action/README.md](action/README.md) for an  isolated tools module and
-cache-aware CI setup, or check out another project's [migration to
-`glint`](https://github.com/lukasschwab/tiir/commit/23d663332b1a7ae2ba5d7531fff6a662606a585d).
+Configure analyzers in Go instead of YAML, and bring any analyzer you want.
 
 ## Getting started
 
@@ -42,8 +21,7 @@ reusable binaries from that submodule as necessary. Examples:
   Makefile and a GitHub Actions step).
 
 If you work with coding agents, I'd recommend using them to assess the
-migration. Agents are also useful for creating and tuning custom lint rules ---
-this is modular, disposable code.
+migration. Agents are also useful for creating and tuning custom lint rules.
 
 <details><summary>Ask your coding agent if <code>glint</code> is right for your project...</summary>
 
