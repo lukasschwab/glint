@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	upstream "github.com/golangci/misspell"
 	"golang.org/x/tools/go/analysis"
@@ -34,7 +35,7 @@ type Config struct {
 
 // New returns a misspell analyzer using the default dictionary.
 func New() *analysis.Analyzer {
-	return analyzer(upstream.New(), false)
+	return analyzer(upstream.New, false)
 }
 
 var wordPattern = regexp.MustCompile(`^[A-Za-z]+$`)
@@ -59,15 +60,20 @@ func NewWithConfig(config Config) (*analysis.Analyzer, error) {
 		r.AddRuleList([]string{strings.ToLower(extra.Typo), strings.ToLower(extra.Correction)})
 	}
 	r.RemoveRule(config.IgnoreRules)
-	r.Compile()
-	return analyzer(r, config.CommentsOnly), nil
+	return analyzer(func() *upstream.Replacer {
+		r.Compile()
+		return r
+	}, config.CommentsOnly), nil
 }
 
-func analyzer(r *upstream.Replacer, commentsOnly bool) *analysis.Analyzer {
+func analyzer(build func() *upstream.Replacer, commentsOnly bool) *analysis.Analyzer {
+	// Version queries and fact-only runs don't need a compiled dictionary.
+	dictionary := sync.OnceValue(build)
 	return &analysis.Analyzer{
 		Name: "misspell",
 		Doc:  "reports commonly misspelled words",
 		Run: func(pass *analysis.Pass) (any, error) {
+			r := dictionary()
 			for _, astFile := range pass.Files {
 				f := pass.Fset.File(astFile.Pos())
 				data, err := pass.ReadFile(f.Name())
