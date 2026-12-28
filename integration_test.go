@@ -20,24 +20,20 @@ import (
 	"github.com/peterldowns/testy/check"
 )
 
-// Embed the probe so edits invalidate the test result even though a subprocess builds it.
+// Embed the probes so edits invalidate test results even though subprocesses build them.
 //
 //go:embed testdata/cacheprobe/main.go
 var cacheProbeSource string
+
+//go:embed testdata/cancelprobe/main.go
+var cancelProbeSource string
 
 func TestCachedBackendCorrectness(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs an integration-test vettool")
 	}
 
-	dir := t.TempDir()
-	source := filepath.Join(dir, "main.go")
-	writeTestFile(t, source, cacheProbeSource)
-	binary := filepath.Join(dir, "cacheprobe")
-	// Reuse the build cache for the tool, but isolate each scenario below.
-	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, source)
-	output, err := command.CombinedOutput()
-	assertCommandSucceeded(t, err, string(output))
+	binary := buildProbe(t, "cacheprobe", cacheProbeSource)
 
 	t.Run("cold and warm diagnostics with dependency facts", func(t *testing.T) {
 		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
@@ -140,6 +136,7 @@ func runProbe(t *testing.T, binary, directory string, env []string, patterns ...
 
 func executeProbe(binary, directory string, env []string, patterns ...string) (string, error) {
 	args := append([]string{"-stdout"}, patterns...)
+	//nolint:forbidigotest // Exercise Go's cache across independent Glint invocations.
 	command := exec.Command(binary, args...)
 	command.Dir = directory
 	command.Env = append(command.Environ(), env...)
@@ -163,7 +160,7 @@ func TestCancellationTerminatesSubprocessTree(t *testing.T) {
 		t.Skip("process-group termination is Unix-specific")
 	}
 
-	binary := buildCancelTool(t)
+	binary := buildProbe(t, "cancelprobe", cancelProbeSource)
 	cache := t.TempDir()
 	module := newCancelModule(t)
 
@@ -188,12 +185,13 @@ func TestRunsAfterCancellationStillReport(t *testing.T) {
 		t.Skip("process-group termination is Unix-specific")
 	}
 
-	binary := buildCancelTool(t)
+	binary := buildProbe(t, "cancelprobe", cancelProbeSource)
 	cache := t.TempDir()
 	module := newCancelModule(t)
 
 	cancelRun(t, binary, module, cache, syscall.SIGTERM)
 
+	//nolint:forbidigotest // Verify a fresh process can reuse the cache after cancellation.
 	command := exec.Command(binary, "-stdout", "./fast", "./slow")
 	command.Dir = module
 	command.Env = append(command.Environ(), "GOCACHE="+cache)
@@ -216,12 +214,13 @@ func TestRunsAfterCancellationStillReport(t *testing.T) {
 func cancelRun(t *testing.T, binary, directory, cache string, sig syscall.Signal) (string, string) {
 	t.Helper()
 	marker := filepath.Join(t.TempDir(), "started")
+	//nolint:forbidigotest // Signal delivery and process cleanup require a real process tree.
 	command := exec.Command(binary, "-stdout", "./fast", "./slow")
 	command.Dir = directory
 	command.Env = append(command.Environ(),
 		"GOCACHE="+cache,
-		"CANCELTOOL_STARTED="+marker,
-		"CANCELTOOL_SLEEP=30s",
+		"CANCELPROBE_STARTED="+marker,
+		"CANCELPROBE_SLEEP=30s",
 	)
 	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
@@ -247,10 +246,15 @@ func cancelRun(t *testing.T, binary, directory, cache string, sig syscall.Signal
 	return stdout.String(), stderr.String()
 }
 
-func buildCancelTool(t *testing.T) string {
+func buildProbe(t *testing.T, name, content string) string {
 	t.Helper()
-	binary := filepath.Join(t.TempDir(), "canceltool")
-	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, "./internal/testcmd/canceltool")
+	dir := t.TempDir()
+	source := filepath.Join(dir, "main.go")
+	writeTestFile(t, source, content)
+	binary := filepath.Join(dir, name)
+	// Reuse the build cache for the tool, but isolate each scenario's analysis cache.
+	//nolint:forbidigotest // Integration tests need real vettool executables.
+	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, source)
 	output, err := command.CombinedOutput()
 	assertCommandSucceeded(t, err, string(output))
 	return binary
@@ -268,7 +272,7 @@ func newCancelModule(t *testing.T) string {
 	return module
 }
 
-// waitForSlowProcess polls the marker written by canceltool analyzers and
+// waitForSlowProcess polls the marker written by cancelprobe analyzers and
 // returns the PIDs that analyzed the given package.
 func waitForSlowProcess(t *testing.T, marker, pkg string) []int {
 	t.Helper()
@@ -293,7 +297,7 @@ func waitForSlowProcess(t *testing.T, marker, pkg string) []int {
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	t.Fatalf("timed out waiting for canceltool to analyze %s", pkg)
+	t.Fatalf("timed out waiting for cancelprobe to analyze %s", pkg)
 	return nil
 }
 

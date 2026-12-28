@@ -1,4 +1,4 @@
-// canceltool is an integration-test vettool for Glint's cancellation handling.
+// cancelprobe is an integration-test vettool for Glint's cancellation handling.
 package main
 
 import (
@@ -12,10 +12,10 @@ import (
 )
 
 var analyzer = &analysis.Analyzer{
-	Name: "canceltool",
+	Name: "cancelprobe",
 	Doc:  "reports each package and optionally stalls to create a cancellation window",
 	Run: func(pass *analysis.Pass) (any, error) {
-		if marker := os.Getenv("CANCELTOOL_STARTED"); marker != "" {
+		if marker := os.Getenv("CANCELPROBE_STARTED"); marker != "" {
 			// Test-only execution marker: record which vettool process
 			// analyzed this package before the test signals Glint.
 			file, err := os.OpenFile(marker, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -33,7 +33,7 @@ var analyzer = &analysis.Analyzer{
 		if len(pass.Files) > 0 {
 			pass.Reportf(pass.Files[0].Pos(), "cancel probe for %s", pass.Pkg.Path())
 		}
-		if sleep := os.Getenv("CANCELTOOL_SLEEP"); sleep != "" && strings.HasSuffix(pass.Pkg.Path(), "/slow") {
+		if sleep := os.Getenv("CANCELPROBE_SLEEP"); sleep != "" && strings.HasSuffix(pass.Pkg.Path(), "/slow") {
 			delay, err := time.ParseDuration(sleep)
 			if err != nil {
 				return nil, err
