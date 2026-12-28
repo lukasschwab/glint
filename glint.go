@@ -91,13 +91,12 @@ func hasConfigArgument(args []string) bool {
 }
 
 type userOptions struct {
-	args         []string
-	json         bool
-	stdout       bool
-	showAnalyzer bool
-	fix          bool
-	diff         bool
-	showUsage    bool
+	args      []string
+	json      bool
+	stdout    bool
+	fix       bool
+	diff      bool
+	showUsage bool
 }
 
 func parseUserOptions(args []string) (userOptions, error) {
@@ -113,14 +112,6 @@ func parseUserOptions(args []string) (userOptions, error) {
 				return options, fmt.Errorf("invalid value for -stdout: %w", err)
 			}
 			options.stdout = value
-		case arg == "-show-analyzer":
-			options.showAnalyzer = true
-		case strings.HasPrefix(arg, "-show-analyzer="):
-			value, err := strconv.ParseBool(strings.TrimPrefix(arg, "-show-analyzer="))
-			if err != nil {
-				return options, fmt.Errorf("invalid value for -show-analyzer: %w", err)
-			}
-			options.showAnalyzer = value
 		case arg == "-json":
 			options.json = true
 		case strings.HasPrefix(arg, "-json="):
@@ -264,7 +255,7 @@ func runUserCommand(args []string) int {
 		if options.stdout {
 			sink = os.Stdout
 		}
-		diagnostics, analysisErrors, err := outputfmt.PrintTextOutput(sink, output, options.showAnalyzer)
+		diagnostics, analysisErrors, err := outputfmt.PrintTextOutput(sink, output)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "glint: parse analyzer JSON: %v\n", err)
 			return 1
@@ -302,9 +293,6 @@ func printUsage(writer io.Writer) {
 	_, _ = fmt.Fprintf(writer, `glint is a cached Go analysis driver.
 
 Usage: glint [-flag] [package]
-
-  -show-analyzer
-        Append the analyzer name to each plain-text diagnostic.
 
 Run 'glint help' for analyzer details and flags.
 `)
