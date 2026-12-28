@@ -7,6 +7,19 @@ import (
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
+func TestEnvironmentRestrictions(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"config/config.go": `package config
+import system "os"
+var value = system.Getenv("K") // want "inject configuration"
+var other, ok = system.LookupEnv("V") // want "inject configuration"
+`,
+	})
+	assert.NoError(t, err)
+	t.Cleanup(cleanup)
+	analysistest.Run(t, dir, environmentRestrictions(), "config")
+}
+
 func TestTestRestrictions(t *testing.T) {
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
 		"probe/probe.go": `package probe
