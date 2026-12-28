@@ -32,15 +32,16 @@ var settingsMu sync.Mutex
 // NewWithConfig returns an unconvert analyzer with the specified options.
 func NewWithConfig(config Config) *analysis.Analyzer {
 	return &analysis.Analyzer{
-		Name: "unconvert",
-		Doc:  "reports unnecessary type conversions",
+		Name:     "unconvert",
+		Doc:      "reports unnecessary type conversions",
+		Requires: []*analysis.Analyzer{unadjusted.Analyzer},
 		Run: func(pass *analysis.Pass) (any, error) {
-			fset, files := unadjusted.Files(pass)
+			files := pass.ResultOf[unadjusted.Analyzer].(unadjusted.Files)
 			unadjustedPass := *pass
-			unadjustedPass.Fset = fset
+			unadjustedPass.Fset = files.Fset
 			positions := run(&unadjustedPass, config)
 			for _, issue := range positions {
-				f := files[issue.Filename]
+				f := files.Originals[issue.Filename]
 				// Upstream deliberately discards Offset; line and column are
 				// both one-based and Column is measured in bytes.
 				if f == nil || issue.Line < 1 || issue.Line > f.LineCount() || issue.Column < 1 {

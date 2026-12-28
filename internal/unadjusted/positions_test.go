@@ -25,7 +25,9 @@ func TestFiles(t *testing.T) {
 	}
 	slices.Reverse(pass.Files) // Don't assume files arrive in token order.
 
-	fset, originals := Files(pass)
+	result, err := Analyzer.Run(pass)
+	assert.NoError(t, err)
+	files := result.(Files)
 	for _, file := range pass.Files {
 		pos := file.Decls[0].Pos()
 		adjusted := pass.Fset.Position(pos)
@@ -33,9 +35,9 @@ func TestFiles(t *testing.T) {
 		assert.Equal(t, 100, adjusted.Line)
 		assert.Equal(t, 13, adjusted.Column)
 
-		got := fset.Position(pos)
+		got := files.Fset.Position(pos)
 		assert.Equal(t, pass.Fset.PositionFor(pos, false), got)
-		original := originals[got.Filename]
+		original := files.Originals[got.Filename]
 		assert.True(t, original == pass.Fset.File(pos))
 		assert.Equal(t, pos, original.Pos(got.Offset))
 		assert.Equal(t, pos, original.LineStart(got.Line)+token.Pos(got.Column-1))

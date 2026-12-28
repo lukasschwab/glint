@@ -37,16 +37,17 @@ func NewWithConfig(config upstream.Config) *analysis.Analyzer {
 	config.IgnoreFunctions = slices.Clone(config.IgnoreFunctions)
 	config.ExcludeTypes = maps.Clone(config.ExcludeTypes)
 	return &analysis.Analyzer{
-		Name: "goconst",
-		Doc:  "reports repeated literals that could be constants",
+		Name:     "goconst",
+		Doc:      "reports repeated literals that could be constants",
+		Requires: []*analysis.Analyzer{unadjusted.Analyzer},
 		Run: func(pass *analysis.Pass) (any, error) {
-			fset, files := unadjusted.Files(pass)
-			issues, err := upstream.Run(pass.Files, fset, pass.TypesInfo, &config)
+			files := pass.ResultOf[unadjusted.Analyzer].(unadjusted.Files)
+			issues, err := upstream.Run(pass.Files, files.Fset, pass.TypesInfo, &config)
 			if err != nil {
 				return nil, err
 			}
 			for _, issue := range issues {
-				f := files[issue.Pos.Filename]
+				f := files.Originals[issue.Pos.Filename]
 				if f == nil || issue.Pos.Offset < 0 || issue.Pos.Offset > f.Size() {
 					return nil, fmt.Errorf("unexpected goconst position: %s", issue.Pos)
 				}
