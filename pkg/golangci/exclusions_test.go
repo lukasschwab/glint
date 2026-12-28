@@ -121,8 +121,20 @@ func TestPresetsNativeErrcheck(t *testing.T) {
 	assert.NoError(t, blank.Set("true"))
 	t.Cleanup(func() { assert.NoError(t, blank.Set(old)) })
 	ExcludeStdErrorHandling([]*analysis.Analyzer{&a})
-	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"preseterrors/main.go": presetErrors})
+	// Reuse the same analyzer across packages. Each needs its own call index.
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"preseterrors/main.go": presetErrors,
+		"other/other.go": `package other
+type writer struct{}
+func (writer) Flush() error { return nil }
+func (writer) Save() error { return nil }
+func use(w writer) {
+	w.Flush()
+	w.Save() // want "unchecked error"
+}
+`,
+	})
 	assert.NoError(t, err)
 	t.Cleanup(cleanup)
-	analysistest.Run(t, dir, &a, "preseterrors")
+	analysistest.Run(t, dir, &a, "preseterrors", "other")
 }

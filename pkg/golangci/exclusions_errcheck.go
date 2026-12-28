@@ -5,7 +5,9 @@ import (
 	"go/token"
 	"go/types"
 	"regexp"
+	"sync"
 
+	"github.com/lukasschwab/glint/pkg/diagnostics"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -16,64 +18,56 @@ var (
 	routineName  = regexp.MustCompile(`(?i)^` + routine + `$`)
 )
 
-func keepError(pass *analysis.Pass, d analysis.Diagnostic) bool {
-	if d.Message != "unchecked error" {
-		return !routineError.MatchString(d.Message)
+func filterErrcheck(a *analysis.Analyzer) {
+	run := a.Run
+	a.Run = func(pass *analysis.Pass) (any, error) {
+		// Keep the index local to this package, and skip it entirely on clean runs.
+		calls := sync.OnceValue(func() map[token.Pos]*ast.CallExpr { return indexCalls(pass.Files) })
+		local := analysis.Analyzer{Run: run}
+		diagnostics.Filter(&local, func(p *analysis.Pass, d analysis.Diagnostic) bool {
+			if d.Message != "unchecked error" {
+				return !routineError.MatchString(d.Message)
+			}
+			return !routineErrorCall(p, calls()[d.Pos])
+		})
+		return local.Run(pass)
 	}
-	call := uncheckedCall(pass.Files, d.Pos)
-	return !routineErrorCall(pass, call)
 }
 
-// uncheckedCall maps native errcheck's primary position to the offending call.
-// It points at the call's opening paren for a discarded expression, or the
-// blank identifier for an ignored assignment; range-over-function diagnostics
-// may instead point at the range statement. Do not infer a call from a line
-// number: the same line may have unrelated statements or expressions.
-func uncheckedCall(files []*ast.File, pos token.Pos) *ast.CallExpr {
-	if !pos.IsValid() {
-		return nil
-	}
-	var call *ast.CallExpr
-	for _, file := range files {
-		if pos < file.Pos() || pos >= file.End() {
-			continue
+// Native errcheck reports a discarded call at its opening paren, an ignored
+// assignment at the blank identifier, and a range at the loop or its blanks.
+func indexCalls(files []*ast.File) map[token.Pos]*ast.CallExpr {
+	calls := make(map[token.Pos]*ast.CallExpr)
+	recordBlank := func(expr ast.Expr, call *ast.CallExpr) {
+		if id, ok := expr.(*ast.Ident); ok && id.Name == "_" && call != nil {
+			calls[id.Pos()] = call
 		}
-		ast.Inspect(file, func(n ast.Node) bool {
-			if n == nil || call != nil || pos < n.Pos() || pos >= n.End() {
-				return false
-			}
-			switch n := n.(type) {
+	}
+	for _, file := range files {
+		for node := range ast.Preorder(file) {
+			switch n := node.(type) {
 			case *ast.CallExpr:
-				if n.Lparen == pos {
-					call = n
+				if n.Lparen.IsValid() {
+					calls[n.Lparen] = n
 				}
 			case *ast.AssignStmt:
 				for i, lhs := range n.Lhs {
-					if isBlankAt(lhs, pos) {
-						call = assignmentCall(n.Rhs, i)
-					}
+					recordBlank(lhs, assignmentCall(n.Rhs, i))
 				}
 			case *ast.ValueSpec:
 				for i, name := range n.Names {
-					if isBlankAt(name, pos) {
-						call = assignmentCall(n.Values, i)
-					}
+					recordBlank(name, assignmentCall(n.Values, i))
 				}
 			case *ast.RangeStmt:
-				if n.Pos() == pos || isBlankAt(n.Key, pos) || isBlankAt(n.Value, pos) {
-					call, _ = ast.Unparen(n.X).(*ast.CallExpr)
+				if call, ok := ast.Unparen(n.X).(*ast.CallExpr); ok {
+					calls[n.Pos()] = call
+					recordBlank(n.Key, call)
+					recordBlank(n.Value, call)
 				}
 			}
-			return call == nil
-		})
-		break
+		}
 	}
-	return call
-}
-
-func isBlankAt(expr ast.Expr, pos token.Pos) bool {
-	id, ok := expr.(*ast.Ident)
-	return ok && id.Name == "_" && id.Pos() == pos
+	return calls
 }
 
 func assignmentCall(rhs []ast.Expr, index int) *ast.CallExpr {
