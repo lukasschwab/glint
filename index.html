@@ -184,11 +184,21 @@
       <article>
         <p><code>glint</code> can be twice as fast as <code>golangci-lint</code> with a warm cache. Have your coding agent try it while you read this article:</p>
         <div class="prompt-block">
-        <pre><code id="agent-prompt"><span class="prompt-intro">Migrate the linter config in this Go project to github.com/lukasschwab/glint and assess its value for our local development and CI:</span>
+        <pre><code id="agent-prompt"><span class="prompt-intro">Migrate the linter config in this Go project to github.com/lukasschwab/glint and
+assess its value for our local development and CI:</span>
 
-<span class="prompt-item">- Flag any analyzers you couldn't port automatically.</span>
-<span class="prompt-item">- A/B test glint against my prior linter. Lint several times, including interleaved semantically insignificant changes to linted files, and report glint's impact on lint timing for routine development.</span>
-<span class="prompt-item">- Skim the project git history for fixes that could have been caught by a narrowly-tailored lint rule; briefly describe the 1-3 best proposals and how to incorporate their analyzers into glint.</span></code><span class="copy-row"><button class="copy-prompt" type="button" aria-live="polite">Copy to clipboard</button></span></pre>
+<span class="prompt-item">- Resolve discrepancies you find. Use filter rules and introduce custom
+  analyzers as necessary. glint/pkg/golangci provides compatibility helpers for
+  golangci-lint.</span>
+
+<span class="prompt-item">- Benchmark glint against my prior linter. Lint several times to measure
+  performance with a warm cache, interleave changes to linted files, and explain
+  glint's impact on timing for routine dev and deployment.</span>
+
+<span class="prompt-item">- Skim the project git history for fixes that could have been caught by a
+  narrowly-tailored lint rule. Skim its agent guidelines (e.g. AGENTS.md) for
+  code style instructions and prohibitions. Propose up to three strong
+  candidates and explain how you would incorporate the analyzers into glint.</span></code><span class="copy-row"><button class="copy-prompt" type="button" aria-live="polite">Copy to clipboard</button></span></pre>
         </div>
         <div class="note-anchor">
           <p>As I wrote<sup><a href="#fn-1" id="ref-1" aria-label="Footnote 1">1</a></sup> last year, customizable linting is one of Go's great strengths. This is truer now that coding agents simplify translating a verbal specification for a lint rule — “no passing nil loggers!” — into a reusable analyzer.</p>
