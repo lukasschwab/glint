@@ -1,7 +1,7 @@
 package golangci
 
 import (
-	_ "embed"
+
 	"fmt"
 	"testing"
 
@@ -12,16 +12,22 @@ import (
 	"honnef.co/go/tools/stylecheck/st1001"
 )
 
-//go:embed testdata/U1000/other.go
-var otherSource string
-
-//go:embed testdata/U1000/unused.go
-var unusedSource string
-
 func TestUnused(t *testing.T) {
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
-		"U1000/other.go":  otherSource,
-		"U1000/unused.go": unusedSource,
+		"U1000/other.go": `package sample
+
+func used() {}
+
+var forgotten int // want "var forgotten is unused"
+`,
+		"U1000/unused.go": `package sample
+
+func neverCalled() {} // want "func neverCalled is unused"
+
+func suppressed() {} //nolint:U1000
+
+func Exported[T any]() { used() }
+`,
 	})
 	assert.NoError(t, err)
 	t.Cleanup(cleanup)

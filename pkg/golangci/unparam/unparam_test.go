@@ -1,19 +1,22 @@
 package unparam
 
 import (
-	_ "embed"
+
 	"testing"
 
 	"github.com/peterldowns/testy/assert"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-//go:embed testdata/unparam.go
-var unparamSource string
-
 func TestNew(t *testing.T) {
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
-		"unparam/unparam.go": unparamSource,
+		"unparam/unparam.go": `package unparam
+
+func unparamUnused(a, b uint) uint { // want "unparamUnused - b is unused"
+	a++
+	return a
+}
+`,
 	})
 	assert.NoError(t, err)
 	t.Cleanup(cleanup)
