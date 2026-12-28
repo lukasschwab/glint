@@ -97,6 +97,11 @@ Directives stack: `//nolint:printf,SA5009` suppresses *both* `printf` and
 - A directive before a standalone `{ ... }` block covers that block.
 - A directive immediately before the `package` clause covers the file.
 
+When `//line other.go:50` maps generated code to Go source, put `//nolint`
+in `other.go` where it covers line 50, not beside the generated code.
+Glint only checks files in the package being analyzed. For mappings to
+non-Go files, it checks the Go input instead.
+
 ```go
 //nolint:nilinterface
 package main

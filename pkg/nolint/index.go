@@ -108,14 +108,21 @@ func buildIndex(files []*ast.File, fset *token.FileSet, track bool) *directiveIn
 }
 
 func (index directiveIndex) matches(pos token.Pos, analyzer string) bool {
-	if !pos.IsValid() {
+	if !pos.IsValid() || len(index.files) == 0 {
 		return false
 	}
+	// Resolve the finding, not the directives: a comment in generated code
+	// must not become a suppression in the source named by //line.
+	location := index.fset.Position(pos)
+	if !strings.HasSuffix(location.Filename, ".go") {
+		location = index.fset.PositionFor(pos, false)
+	}
 	for _, entry := range index.files {
-		if pos < token.Pos(entry.tokenFile.Base()) || pos > token.Pos(entry.tokenFile.Base()+entry.tokenFile.Size()) {
+		file := entry.tokenFile
+		line := location.Line
+		if file.Name() != location.Filename || line < 1 || line > file.LineCount() {
 			continue
 		}
-		line := index.fset.PositionFor(pos, false).Line
 		matched := false
 		for _, directive := range entry.directives {
 			if !slices.Contains(directive.names, analyzer) {
@@ -123,7 +130,7 @@ func (index directiveIndex) matches(pos token.Pos, analyzer string) bool {
 			}
 			if directive.line.start <= line && line <= directive.line.end ||
 				slices.ContainsFunc(directive.scopes, func(scope tokenRange) bool {
-					return scope.start <= pos && pos <= scope.end
+					return scope.contains(file, location)
 				}) {
 				if used := directive.used[analyzer]; used != nil {
 					used.Store(true)
@@ -137,6 +144,16 @@ func (index directiveIndex) matches(pos token.Pos, analyzer string) bool {
 		return matched
 	}
 	return false
+}
+
+func (scope tokenRange) contains(file *token.File, location token.Position) bool {
+	// A //line directive without a column identifies the whole line.
+	if location.Column == 0 {
+		return file.PositionFor(scope.start, false).Line <= location.Line &&
+			location.Line <= file.PositionFor(scope.end, false).Line
+	}
+	pos := file.LineStart(location.Line) + token.Pos(location.Column-1)
+	return scope.start <= pos && pos <= scope.end && file.PositionFor(pos, false).Line == location.Line
 }
 
 type matchedDirective struct {
