@@ -163,8 +163,8 @@ jobs:
 ```
 
 If the one-size-fits-all glint action doesn't suit your needs, use your own build
-and lint steps. If the `actions/setup-go` cache proves finicky, consider
-[`cloudx-io/setup-go`](https://github.com/cloudx-io/setup-go).
+and lint steps. This repository uses [`cloudx-io/setup-go`](https://github.com/cloudx-io/setup-go)
+to keep its test and lint caches separate.
 
 ## Lint with `vscode-go`
 
