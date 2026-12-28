@@ -7,15 +7,24 @@ package nolint
 import (
 	"slices"
 
+	"github.com/lukasschwab/glint/pkg/diagnostics"
 	"golang.org/x/tools/go/analysis"
 )
 
 // Wrap a.Run so directives filter only diagnostics reported by a. The analyzer
 // still receives the original Pass, including every file, result, and fact.
 func Wrap(a *analysis.Analyzer) {
-	wrap(a, func(pass *analysis.Pass) *directiveIndex {
-		return buildIndex(pass.Files, pass.Fset, false)
-	})
+	run := a.Run
+	a.Run = func(pass *analysis.Pass) (any, error) {
+		// Standalone callers can invoke Run without a prerequisite graph.
+		// Keep the index and its filter local to this invocation.
+		index := buildIndex(pass.Files, pass.Fset, false)
+		local := analysis.Analyzer{Run: run}
+		diagnostics.Filter(&local, func(_ *analysis.Pass, diag analysis.Diagnostic) bool {
+			return !index.matches(diag.Pos, a.Name)
+		})
+		return local.Run(pass)
+	}
 }
 
 // AttenuateAnalyzers wraps the supplied analyzers in place to honor nolint
@@ -23,21 +32,8 @@ func Wrap(a *analysis.Analyzer) {
 func (d *Directives) AttenuateAnalyzers(roots []*analysis.Analyzer) {
 	for _, a := range roots {
 		a.Requires = append(slices.Clone(a.Requires), d.indexer)
-		wrap(a, d.index)
-	}
-}
-
-func wrap(a *analysis.Analyzer, indexFor func(*analysis.Pass) *directiveIndex) {
-	run := a.Run
-	a.Run = func(pass *analysis.Pass) (any, error) {
-		index := indexFor(pass)
-		report := pass.Report
-		pass.Report = func(d analysis.Diagnostic) {
-			if !index.matches(d.Pos, a.Name) {
-				report(d)
-			}
-		}
-		defer func() { pass.Report = report }()
-		return run(pass)
+		diagnostics.Filter(a, func(pass *analysis.Pass, diag analysis.Diagnostic) bool {
+			return !d.index(pass).matches(diag.Pos, a.Name)
+		})
 	}
 }
