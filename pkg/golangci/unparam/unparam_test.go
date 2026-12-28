@@ -1,16 +1,24 @@
 package unparam
 
 import (
-	"embed"
+
 	"testing"
 
-	"github.com/lukasschwab/glint/internal/testfixture"
+	"github.com/peterldowns/testy/assert"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-//go:embed testdata
-var fixtures embed.FS
-
 func TestNew(t *testing.T) {
-	analysistest.Run(t, testfixture.Dir(t, fixtures), New(false), "unparam")
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"unparam/unparam.go": `package unparam
+
+func unparamUnused(a, b uint) uint { // want "unparamUnused - b is unused"
+	a++
+	return a
+}
+`,
+	})
+	assert.NoError(t, err)
+	t.Cleanup(cleanup)
+	analysistest.Run(t, dir, New(false), "unparam")
 }

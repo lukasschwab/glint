@@ -22,7 +22,7 @@ import (
 
 // Embed the probe so edits invalidate the test result even though a subprocess builds it.
 //
-//go:embed internal/testcmd/cacheprobe/main.go
+//go:embed testdata/cacheprobe/main.go
 var cacheProbeSource string
 
 func TestCachedBackendCorrectness(t *testing.T) {

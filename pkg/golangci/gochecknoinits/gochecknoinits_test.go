@@ -1,16 +1,19 @@
 package gochecknoinits
 
 import (
-	"embed"
+	_ "embed"
 	"testing"
 
-	"github.com/lukasschwab/glint/internal/testfixture"
+	"github.com/peterldowns/testy/assert"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-//go:embed testdata
-var fixtures embed.FS
+//go:embed testdata/gochecknoinits.go
+var fixture string
 
 func TestNew(t *testing.T) {
-	analysistest.Run(t, testfixture.Dir(t, fixtures), New(), "gochecknoinits")
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"gochecknoinits/gochecknoinits.go": fixture})
+	assert.NoError(t, err)
+	t.Cleanup(cleanup)
+	analysistest.Run(t, dir, New(), "gochecknoinits")
 }

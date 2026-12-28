@@ -1,11 +1,10 @@
 package golangci
 
 import (
-	"embed"
+
 	"fmt"
 	"testing"
 
-	"github.com/lukasschwab/glint/internal/testfixture"
 	"github.com/lukasschwab/glint/pkg/nolint"
 	"github.com/peterldowns/testy/assert"
 	"github.com/peterldowns/testy/check"
@@ -13,13 +12,29 @@ import (
 	"honnef.co/go/tools/stylecheck/st1001"
 )
 
-//go:embed testdata/src
-var fixtures embed.FS
-
 func TestUnused(t *testing.T) {
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"U1000/other.go": `package sample
+
+func used() {}
+
+var forgotten int // want "var forgotten is unused"
+`,
+		"U1000/unused.go": `package sample
+
+func neverCalled() {} // want "func neverCalled is unused"
+
+func suppressed() {} //nolint:U1000
+
+func Exported[T any]() { used() }
+`,
+	})
+	assert.NoError(t, err)
+	t.Cleanup(cleanup)
+
 	a := unusedAnalyzer()
 	nolint.Wrap(a)
-	analysistest.Run(t, testfixture.Dir(t, fixtures), a, "U1000")
+	analysistest.Run(t, dir, a, "U1000")
 }
 
 func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
