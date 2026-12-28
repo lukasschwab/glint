@@ -35,6 +35,7 @@ func TestCachedBackendCorrectness(t *testing.T) {
 	writeTestFile(t, source, cacheProbeSource)
 	binary := filepath.Join(dir, "cacheprobe")
 	// Reuse the build cache for the tool, but isolate each scenario below.
+	//nolint:forbidigotest // The cache integration test needs a real vettool binary.
 	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, source)
 	output, err := command.CombinedOutput()
 	assertCommandSucceeded(t, err, string(output))
@@ -140,6 +141,7 @@ func runProbe(t *testing.T, binary, directory string, env []string, patterns ...
 
 func executeProbe(binary, directory string, env []string, patterns ...string) (string, error) {
 	args := append([]string{"-stdout"}, patterns...)
+	//nolint:forbidigotest // Exercise Go's cache across independent Glint invocations.
 	command := exec.Command(binary, args...)
 	command.Dir = directory
 	command.Env = append(command.Environ(), env...)
@@ -194,6 +196,7 @@ func TestRunsAfterCancellationStillReport(t *testing.T) {
 
 	cancelRun(t, binary, module, cache, syscall.SIGTERM)
 
+	//nolint:forbidigotest // Verify a fresh process can reuse the cache after cancellation.
 	command := exec.Command(binary, "-stdout", "./fast", "./slow")
 	command.Dir = module
 	command.Env = append(command.Environ(), "GOCACHE="+cache)
@@ -216,6 +219,7 @@ func TestRunsAfterCancellationStillReport(t *testing.T) {
 func cancelRun(t *testing.T, binary, directory, cache string, sig syscall.Signal) (string, string) {
 	t.Helper()
 	marker := filepath.Join(t.TempDir(), "started")
+	//nolint:forbidigotest // Signal delivery and process cleanup require a real process tree.
 	command := exec.Command(binary, "-stdout", "./fast", "./slow")
 	command.Dir = directory
 	command.Env = append(command.Environ(),
@@ -250,6 +254,7 @@ func cancelRun(t *testing.T, binary, directory, cache string, sig syscall.Signal
 func buildCancelTool(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "canceltool")
+	//nolint:forbidigotest // Build the executable used by the cancellation integration tests.
 	command := exec.Command("go", "build", "-buildvcs=false", "-o", binary, "./internal/testcmd/canceltool")
 	output, err := command.CombinedOutput()
 	assertCommandSucceeded(t, err, string(output))
