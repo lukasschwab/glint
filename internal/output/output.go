@@ -44,18 +44,45 @@ func decodeJSONTrees(data []byte) (jsonTree, error) {
 	return merged, nil
 }
 
-// MergeAndFormatJSON combines successive JSON trees into one indented tree.
-// For each package and analyzer, the last result wins.
-func MergeAndFormatJSON(data []byte) ([]byte, error) {
+// Each analyzer result is either a list of diagnostics or an error object.
+func decodeResult(result json.RawMessage) ([]diagnostic, string, error) {
+	var findings []diagnostic
+	err := json.Unmarshal(result, &findings)
+	if err == nil {
+		return findings, "", nil
+	}
+	var failure struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(result, &failure); err == nil && failure.Error != "" {
+		return nil, failure.Error, nil
+	}
+	return nil, "", err
+}
+
+// PrintJSONOutput writes the merged tree and counts only the last result for
+// each package and analyzer.
+func PrintJSONOutput(writer io.Writer, data []byte) (diagnostics, analysisErrors int, _ error) {
 	tree, err := decodeJSONTrees(data)
 	if err != nil {
-		return nil, err
+		return 0, 0, err
 	}
-	formatted, err := json.MarshalIndent(tree, "", "\t")
-	if err != nil {
-		return nil, err
+	for packageID, analyses := range tree {
+		for analyzer, result := range analyses {
+			findings, failure, err := decodeResult(result)
+			if err != nil {
+				return diagnostics, analysisErrors, fmt.Errorf("decode %s/%s: %w", packageID, analyzer, err)
+			}
+			diagnostics += len(findings)
+			if failure != "" {
+				analysisErrors++
+			}
+		}
 	}
-	return append(formatted, '\n'), nil
+	// Preserve fields that aren't needed for text output, such as suggested fixes.
+	encoder := json.NewEncoder(writer)
+	encoder.SetIndent("", "\t")
+	return diagnostics, analysisErrors, encoder.Encode(tree)
 }
 
 // PrintTextOutput writes the merged results in deterministic order and returns
@@ -71,20 +98,16 @@ func PrintTextOutput(writer io.Writer, data []byte) (diagnostics, analysisErrors
 		analyses := tree[packageID]
 		analyzers := sortedKeys(analyses)
 		for _, analyzer := range analyzers {
-			result := analyses[analyzer]
-			var failure struct {
-				Error string `json:"error"`
+			findings, failure, err := decodeResult(analyses[analyzer])
+			if err != nil {
+				return diagnostics, analysisErrors, fmt.Errorf("decode %s/%s: %w", packageID, analyzer, err)
 			}
-			if err := json.Unmarshal(result, &failure); err == nil && failure.Error != "" {
-				_, _ = fmt.Fprintf(writer, "%s: %s: %s\n", packageID, analyzer, failure.Error)
+			if failure != "" {
+				_, _ = fmt.Fprintf(writer, "%s: %s: %s\n", packageID, analyzer, failure)
 				analysisErrors++
 				continue
 			}
 
-			var findings []diagnostic
-			if err := json.Unmarshal(result, &findings); err != nil {
-				return diagnostics, analysisErrors, fmt.Errorf("decode %s/%s: %w", packageID, analyzer, err)
-			}
 			sort.SliceStable(findings, func(i, j int) bool {
 				if findings[i].Posn != findings[j].Posn {
 					return findings[i].Posn < findings[j].Posn

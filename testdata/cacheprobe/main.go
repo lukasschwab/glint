@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/base64"
+	"errors"
 	"go/ast"
 	"go/token"
 	"os"
@@ -23,6 +24,12 @@ var analyzer = &analysis.Analyzer{
 	Doc:       "reports each diagnostic root and exports a dependency fact",
 	FactTypes: []analysis.Fact{new(packageFact)},
 	Run: func(pass *analysis.Pass) (any, error) {
+		switch pass.Pkg.Name() {
+		case "clean":
+			return nil, nil
+		case "failure":
+			return nil, errors.New("cache probe failed")
+		}
 		if trace := os.Getenv("CACHEPROBE_TRACE"); trace != "" {
 			// Test-only execution marker. It is not an analyzer input and
 			// does not affect exported facts or reported diagnostics.
