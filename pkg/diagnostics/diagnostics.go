@@ -12,7 +12,7 @@ import (
 type Predicate func(*analysis.Pass, analysis.Diagnostic) bool
 
 // Filter wraps analyzer so it only reports diagnostics accepted by keep.
-// Filters run in installation order. Analyzer results and facts are unchanged.
+// Analyzer results and facts are unchanged.
 func Filter(analyzer *analysis.Analyzer, keep Predicate) {
 	run := analyzer.Run
 	analyzer.Run = func(pass *analysis.Pass) (any, error) {
