@@ -142,28 +142,23 @@ func TestWrapFiltersSuggestedFixesWithTheirDiagnostics(t *testing.T) {
 
 func TestSharedIndex(t *testing.T) {
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/a.go": "package p\nvar x int //nolint:a,b"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	t.Cleanup(cleanup)
 	for _, cfg := range []*Validation{nil, {}, {AllowUnused: true}} {
+		t.Logf("validation: %+v", cfg)
 		a, b := &analysis.Analyzer{Name: "a"}, &analysis.Analyzer{Name: "b"}
 		roots := []*analysis.Analyzer{a, b}
 		directives := New()
 		directives.AttenuateAnalyzers(roots)
-		if a.Requires[0] != b.Requires[0] {
-			t.Fatal("expected a shared index")
-		}
 		indexer := a.Requires[0]
-		if cfg != nil && directives.Validator(roots, *cfg).Requires[0] != indexer {
-			t.Fatal("validator must use the same index as suppression")
+		assert.True(t, b.Requires[0] == indexer)
+		if cfg != nil {
+			assert.True(t, directives.Validator(roots, *cfg).Requires[0] == indexer)
 		}
 		actions := analysistest.Run(t, dir, indexer, "p")
 		index := actions[0].Action.Result.(*directiveIndex)
 		d := index.files[0].directives[0]
-		if (d.used != nil) != (cfg != nil && !cfg.AllowUnused) {
-			t.Fatalf("unexpected usage tracking for %+v", cfg)
-		}
+		assert.Equal(t, cfg != nil && !cfg.AllowUnused, d.used != nil)
 	}
 }
 
@@ -193,9 +188,12 @@ func TestLintDirectiveParsing(t *testing.T) {
 	} {
 		t.Run(tc.text, func(t *testing.T) {
 			d, ok := parseDirective(tc.text)
-			if ok != tc.candidate || !slices.Equal(d.names, tc.names) || d.malformed != tc.malformed || d.explanation != tc.explanation {
-				t.Errorf("directive=%+v, candidate=%t", d, ok)
+			check.Equal(t, tc.candidate, ok)
+			if !check.True(t, slices.Equal(tc.names, d.names)) {
+				t.Logf("names: want %q, got %q", tc.names, d.names)
 			}
+			check.Equal(t, tc.malformed, d.malformed)
+			check.Equal(t, tc.explanation, d.explanation)
 		})
 	}
 }
