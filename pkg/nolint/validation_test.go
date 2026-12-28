@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/lukasschwab/glint/pkg/diagnostics"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
 	"golang.org/x/tools/go/analysis/passes/assign"
@@ -105,6 +106,31 @@ var _ = 1 //nolint:assign // want "unused nolint directive for assign"
 	if !slices.Equal(lines, []int{5, 6}) {
 		t.Errorf("assign findings on lines %v, want [5 6]", lines)
 	}
+}
+
+func TestFilterBeforeNolint(t *testing.T) {
+	t.Parallel()
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
+		"p/p.go": `package p
+func f(x, y int) {
+	x = x //nolint:assign // want "unused nolint directive for assign"
+	y = y //nolint:assign
+}
+`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+
+	a := *assign.Analyzer
+	diagnostics.Filter(&a, func(pass *analysis.Pass, d analysis.Diagnostic) bool {
+		return pass.Fset.Position(d.Pos).Line != 3
+	})
+	roots := []*analysis.Analyzer{&a}
+	directives := New()
+	directives.AttenuateAnalyzers(roots)
+	analysistest.Run(t, dir, directives.Validator(roots, Validation{}), "p")
 }
 
 func TestLintAllowUnused(t *testing.T) {
