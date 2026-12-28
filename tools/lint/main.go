@@ -9,6 +9,7 @@ import (
 	"github.com/lukasschwab/glint/pkg/diagnostics"
 	"github.com/lukasschwab/glint/pkg/golangci"
 	"github.com/lukasschwab/glint/pkg/golangci/forbidigo"
+	"github.com/lukasschwab/glint/pkg/nolint"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/passes/modernize"
 )
@@ -16,7 +17,12 @@ import (
 func main() {
 	analyzers := append(golangci.DefaultAnalyzers(), modernize.Suite...)
 	analyzers = append(analyzers, testRestrictions(), environmentRestrictions())
-	glint.Main(analyzers...)
+	glint.MainWithOptions(glint.Options{
+		ValidateDirectives: &nolint.Validation{
+			RequireSpecific:    true,
+			RequireExplanation: true,
+		},
+	}, analyzers...)
 }
 
 func forbid(patterns ...string) *analysis.Analyzer {
