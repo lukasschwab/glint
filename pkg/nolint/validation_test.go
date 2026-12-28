@@ -1,10 +1,11 @@
 package nolint
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/lukasschwab/glint/pkg/diagnostics"
+	"github.com/peterldowns/testy/assert"
+	"github.com/peterldowns/testy/check"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
 	"golang.org/x/tools/go/analysis/passes/assign"
@@ -37,9 +38,7 @@ x = x //nolint:assign // want "unused nolint directive for assign"
 }
 `,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	t.Cleanup(cleanup)
 
 	a := *assign.Analyzer
@@ -54,8 +53,8 @@ x = x //nolint:assign // want "unused nolint directive for assign"
 			for _, d := range dep.Diagnostics {
 				lines = append(lines, dep.Package.Fset.Position(d.Pos).Line)
 			}
-			if !slices.Equal(lines, []int{7, 10}) {
-				t.Errorf("assign findings on lines %v, want source.go:7 and other.tmpl:10", lines)
+			if !check.Equal(t, []int{7, 10}, lines) {
+				t.Log("expected assign findings at source.go:7 and other.tmpl:10")
 			}
 			return
 		}
@@ -83,9 +82,7 @@ var _ = 2 /* want "must specify an analyzer" "requires an explanation" */ //noli
 var _ = 1 //nolint:assign // want "unused nolint directive for assign"
 `,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	t.Cleanup(cleanup)
 	a, p := *assign.Analyzer, *printf.Analyzer
 	roots := []*analysis.Analyzer{&a, &p}
@@ -107,9 +104,7 @@ var _ = 1 //nolint:assign // want "unused nolint directive for assign"
 			}
 		}
 	}
-	if !slices.Equal(lines, []int{5, 6}) {
-		t.Errorf("assign findings on lines %v, want [5 6]", lines)
-	}
+	check.Equal(t, []int{5, 6}, lines)
 }
 
 func TestFilterBeforeNolint(t *testing.T) {
@@ -122,9 +117,7 @@ func f(x, y int) {
 }
 `,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	t.Cleanup(cleanup)
 
 	a := *assign.Analyzer
@@ -142,17 +135,13 @@ func TestLintAllowUnused(t *testing.T) {
 var _ = 1 /* want "requires an explanation" */ //nolint:assign
 var _ = 2 //nolint:assign // intentional
 `})
-	if err != nil {
-		t.Fatal(err)
-	}
+	assert.NoError(t, err)
 	t.Cleanup(cleanup)
 	a := *assign.Analyzer
 	roots := []*analysis.Analyzer{&a}
 	directives := New()
 	directives.AttenuateAnalyzers(roots)
 	validator := directives.Validator(roots, Validation{AllowUnused: true, RequireExplanation: true})
-	if len(validator.Requires) != 1 {
-		t.Fatal("AllowUnused should not require diagnostic roots")
-	}
+	assert.Equal(t, 1, len(validator.Requires))
 	analysistest.Run(t, dir, validator, "p")
 }
