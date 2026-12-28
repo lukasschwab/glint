@@ -6,7 +6,9 @@ require (
 	github.com/ashanbrown/forbidigo/v2 v2.3.0
 	github.com/go-critic/go-critic v0.15.0
 	github.com/golangci/misspell v0.8.0
+	github.com/golangci/unconvert v0.0.0-20250410112200-a129a6e6413e
 	github.com/gordonklaus/ineffassign v0.2.0
+	github.com/jgautheron/goconst v1.11.0
 	github.com/kisielk/errcheck v1.30.0
 	github.com/kkHAIKE/contextcheck v1.1.6
 	github.com/lukasschwab/nilinterface v0.0.8
@@ -35,6 +37,7 @@ require (
 	golang.org/x/exp/typeparams v0.0.0-20251023183803-a4bb9ffd2546 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/text v0.22.0 // indirect
 	golang.org/x/tools/go/packages/packagestest v0.1.1-deprecated // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
