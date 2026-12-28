@@ -59,8 +59,9 @@ func MergeAndFormatJSON(data []byte) ([]byte, error) {
 }
 
 // PrintTextOutput writes the merged results in deterministic order and returns
-// separate counts of diagnostics and analysis errors.
-func PrintTextOutput(writer io.Writer, data []byte) (diagnostics, analysisErrors int, _ error) {
+// separate counts of diagnostics and analysis errors. If showAnalyzer is set,
+// each primary diagnostic ends with the analyzer name in parentheses.
+func PrintTextOutput(writer io.Writer, data []byte, showAnalyzer bool) (diagnostics, analysisErrors int, _ error) {
 	tree, err := decodeJSONTrees(data)
 	if err != nil {
 		return 0, 0, err
@@ -91,8 +92,12 @@ func PrintTextOutput(writer io.Writer, data []byte) (diagnostics, analysisErrors
 				}
 				return findings[i].Message < findings[j].Message
 			})
+			var suffix string
+			if showAnalyzer {
+				suffix = " (" + analyzer + ")"
+			}
 			for _, finding := range findings {
-				_, _ = fmt.Fprintf(writer, "%s: %s\n", finding.Posn, finding.Message)
+				_, _ = fmt.Fprintf(writer, "%s: %s%s\n", finding.Posn, finding.Message, suffix)
 				for _, related := range finding.Related {
 					_, _ = fmt.Fprintf(writer, "%s: \t%s\n", related.Posn, related.Message)
 				}

@@ -119,6 +119,15 @@ Use the exact, case-sensitive name of each analyzer reporting a finding.
 | `staticcheck` | Format argument mismatch | `//nolint:SA5009` |
 | `unused` | Unused declaration | `//nolint:U1000` |
 
+Use `-show-analyzer` to see the exact name to put in a `nolint` directive.
+It appends the name to each plain-text diagnostic without changing the
+file, line, or column prefix:
+
+```console
+$ glint -show-analyzer ./probe
+probe/probe.go:3:6: func unusedFunc is unused (U1000)
+```
+
 Directives stack: `//nolint:printf,SA5009` suppresses *both* `printf` and
 `SA5009`.
 

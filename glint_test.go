@@ -19,6 +19,27 @@ func TestTestFlagDoesNotSelectTestsAnalyzer(t *testing.T) {
 	}
 }
 
+func TestShowAnalyzerFlag(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		flags []string
+		want  bool
+	}{
+		{nil, false},
+		{[]string{"-show-analyzer"}, true},
+		{[]string{"-show-analyzer=true"}, true},
+		{[]string{"-show-analyzer", "-show-analyzer=false"}, false},
+	} {
+		options, err := parseUserOptions(append(tc.flags, "./..."))
+		assert.NoError(t, err)
+		assert.Equal(t, tc.want, options.showAnalyzer)
+		assert.Equal(t, []string{"./..."}, options.args)
+	}
+	_, err := parseUserOptions([]string{"-show-analyzer=invalid"})
+	assert.Error(t, err)
+	assertContains(t, "-show-analyzer", err.Error())
+}
+
 func TestTrimpathPassesThroughToGo(t *testing.T) {
 	t.Parallel()
 	for _, flag := range []string{"-trimpath", "-trimpath=true", "-trimpath=false"} {
