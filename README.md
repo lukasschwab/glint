@@ -107,10 +107,7 @@ $ go run ./tools/lint -fix ./pkg/nolint/testdata # Apply changes
 
 `nolint` directives suppress diagnostics from named analyzers. They filter
 reported diagnostics (and therefore their suggested fixes) after the analyzer
-runs. Glint's filter does not prevent analyzer work or fact production.
-Some analyzers also read directives themselves. For example, the `contextcheck`
-adapter counts a function directive read by the analyzer as used even when it
-only affects findings in a calling package.
+runs. They do not avoid analyzer work or fact production.
 
 `glint`'s nolint grammar is `//nolint:analyzer[, analyzer...] [// explanation]`.
 Use the exact, case-sensitive name of each analyzer reporting a finding.
