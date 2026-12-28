@@ -5,12 +5,13 @@ import (
 	"github.com/lukasschwab/glint"
 	"github.com/lukasschwab/glint/pkg/golangci"
 	"github.com/lukasschwab/glint/pkg/nolint"
+	"github.com/lukasschwab/glint/tools/lint/internal/testyassert"
 	"golang.org/x/tools/go/analysis/passes/modernize"
 )
 
 func main() {
 	analyzers := append(golangci.DefaultAnalyzers(), modernize.Suite...)
-	analyzers = append(analyzers, testRestrictions(), environmentRestrictions())
+	analyzers = append(analyzers, testRestrictions(), environmentRestrictions(), testyassert.Analyzer)
 	glint.MainWithOptions(glint.Options{
 		ValidateDirectives: &nolint.Validation{
 			RequireSpecific:    true,
