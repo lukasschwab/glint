@@ -122,10 +122,6 @@ Use the exact, case-sensitive name of each analyzer reporting a finding.
 Directives stack: `//nolint:printf,SA5009` suppresses *both* `printf` and
 `SA5009`.
 
-When the first analyzer name starts with an uppercase letter, `gofmt` can
-rewrite a doc comment as `// nolint:U1000`. `glint` accepts that spelling in
-doc comments. Elsewhere, use `//nolint:` without a space.
-
 - A directive on the same line as source code covers only that line.
 - A directive before a function, declaration, or statement covers that node's
   token range, including nested code.
