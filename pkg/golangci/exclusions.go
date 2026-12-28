@@ -1,10 +1,13 @@
-// Package exclusions implements golangci-lint v2.16 exclusion presets.
-// Each function filters matching analyzers in place. Apply presets once before
-// glint.Main. They do not disable checks or change analyzer results or facts.
-// Matching depends on analyzer names and diagnostic wording.
+// This file implements the four named presets in golangci-lint v2.16's
+// linters.exclusions.presets setting. Each Exclude function corresponds to
+// one preset. Apply it once to the analyzer suite before calling glint.Main.
+// The functions filter diagnostics in place without disabling analyzers or
+// changing their results or facts. Matching depends on analyzer names and
+// diagnostic wording.
 //
 // See https://github.com/golangci/golangci-lint/blob/v2.16.0/pkg/result/processors/exclusion_presets.go
-package exclusions
+
+package golangci
 
 import (
 	"regexp"
@@ -13,8 +16,10 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// Comments applies the comments preset to Staticcheck and revive.
-func Comments(checks []*analysis.Analyzer) {
+// ExcludeComments applies golangci-lint's "comments" preset. It suppresses
+// missing or malformed documentation comments on packages and exported
+// declarations reported by Staticcheck (ST1000, ST1020–ST1022) and revive.
+func ExcludeComments(checks []*analysis.Analyzer) {
 	for _, a := range checks {
 		switch a.Name {
 		case "ST1000", "ST1020", "ST1021", "ST1022":
@@ -25,8 +30,11 @@ func Comments(checks []*analysis.Analyzer) {
 	}
 }
 
-// CommonFalsePositives applies the common-false-positives preset to gosec.
-func CommonFalsePositives(checks []*analysis.Analyzer) {
+// ExcludeCommonFalsePositives applies golangci-lint's "common-false-positives"
+// preset. It suppresses selected gosec warnings about unsafe calls (G103),
+// subprocesses launched with variables (G204), and file inclusion through
+// variables (G304). It has no effect on suites without gosec.
+func ExcludeCommonFalsePositives(checks []*analysis.Analyzer) {
 	for _, a := range checks {
 		if a.Name == "gosec" {
 			diagnostics.Filter(a, keepCommon)
@@ -34,8 +42,11 @@ func CommonFalsePositives(checks []*analysis.Analyzer) {
 	}
 }
 
-// Legacy applies the legacy preset to vet, Staticcheck and gosec.
-func Legacy(checks []*analysis.Analyzer) {
+// ExcludeLegacy applies golangci-lint's "legacy" preset. It suppresses vet
+// warnings about unsafe.Pointer misuse and method signatures, Staticcheck's
+// ineffective break check (SA4011), and selected gosec warnings about
+// unhandled errors (G104) and permissions (G301, G302, G307).
+func ExcludeLegacy(checks []*analysis.Analyzer) {
 	for _, a := range checks {
 		switch a.Name {
 		case "unsafeptr", "stdmethods", "govet":
@@ -44,6 +55,19 @@ func Legacy(checks []*analysis.Analyzer) {
 			diagnostics.Filter(a, dropAll)
 		case "gosec":
 			diagnostics.Filter(a, keepLegacy)
+		}
+	}
+}
+
+// ExcludeStdErrorHandling applies golangci-lint's "std-error-handling" preset.
+// It suppresses errcheck findings for calls such as Close, Flush, Printf,
+// os.Remove, and os.Setenv. Native errcheck reports only "unchecked error",
+// so this preset inspects the call site to recover the name. Matching may
+// differ from golangci-lint's formatted messages.
+func ExcludeStdErrorHandling(checks []*analysis.Analyzer) {
+	for _, a := range checks {
+		if a.Name == "errcheck" {
+			diagnostics.Filter(a, keepError)
 		}
 	}
 }

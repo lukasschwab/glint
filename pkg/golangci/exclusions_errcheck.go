@@ -1,4 +1,4 @@
-package exclusions
+package golangci
 
 import (
 	"go/ast"
@@ -6,20 +6,8 @@ import (
 	"go/types"
 	"regexp"
 
-	"github.com/lukasschwab/glint/pkg/diagnostics"
 	"golang.org/x/tools/go/analysis"
 )
-
-// StdErrorHandling applies the std-error-handling preset to errcheck.
-// Native errcheck reports only "unchecked error", so matching the call
-// requires source and type information and may differ from formatted output.
-func StdErrorHandling(checks []*analysis.Analyzer) {
-	for _, a := range checks {
-		if a.Name == "errcheck" {
-			diagnostics.Filter(a, keepError)
-		}
-	}
-}
 
 const routine = `((os\.)?std(out|err)\..*|.*Close|.*Flush|os\.Remove(All)?|.*print(f|ln)?|os\.(Un)?Setenv)`
 

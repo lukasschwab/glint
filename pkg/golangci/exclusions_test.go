@@ -1,4 +1,4 @@
-package exclusions
+package golangci
 
 import (
 	_ "embed"
@@ -65,10 +65,10 @@ func TestPresets(t *testing.T) {
 		{"legacy", "custom", "possible misuse of unsafe.Pointer", false},
 	}
 	presets := map[string]func([]*analysis.Analyzer){
-		"comments":               Comments,
-		"std-error-handling":     StdErrorHandling,
-		"common-false-positives": CommonFalsePositives,
-		"legacy":                 Legacy,
+		"comments":               ExcludeComments,
+		"std-error-handling":     ExcludeStdErrorHandling,
+		"common-false-positives": ExcludeCommonFalsePositives,
+		"legacy":                 ExcludeLegacy,
 	}
 	for _, tc := range cases {
 		t.Run(tc.preset+"/"+tc.analyzer, func(t *testing.T) {
@@ -103,7 +103,7 @@ func f(r resource) {
 
 	a := *errcheck.Analyzer
 	roots := []*analysis.Analyzer{&a}
-	StdErrorHandling(roots)
+	ExcludeStdErrorHandling(roots)
 	directives := nolint.New()
 	directives.AttenuateAnalyzers(roots)
 	analysistest.Run(t, dir, directives.Validator(roots, nolint.Validation{}), "p")
@@ -120,7 +120,7 @@ func TestPresetsNativeErrcheck(t *testing.T) {
 	old := blank.String()
 	assert.NoError(t, blank.Set("true"))
 	t.Cleanup(func() { assert.NoError(t, blank.Set(old)) })
-	StdErrorHandling([]*analysis.Analyzer{&a})
+	ExcludeStdErrorHandling([]*analysis.Analyzer{&a})
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"preseterrors/main.go": presetErrors})
 	assert.NoError(t, err)
 	t.Cleanup(cleanup)
