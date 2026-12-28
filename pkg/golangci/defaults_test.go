@@ -2,11 +2,13 @@ package golangci
 
 import (
 	"fmt"
+	"go/format"
 	"testing"
 
 	"github.com/lukasschwab/glint/pkg/nolint"
 	"github.com/peterldowns/testy/assert"
 	"github.com/peterldowns/testy/check"
+	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
 	"honnef.co/go/tools/stylecheck/st1001"
 )
@@ -35,6 +37,39 @@ func Exported[T any]() { used() }
 	a := unusedAnalyzer()
 	nolint.Wrap(a)
 	analysistest.Run(t, dir, a, "U1000")
+}
+
+func TestUnusedAfterGofmt(t *testing.T) {
+	t.Parallel()
+	src, err := format.Source([]byte(`package sample
+
+// unusedFunc is reserved for future use.
+//
+//nolint:U1000 // reserved
+func unusedFunc() {}
+
+type Exported struct {
+//nolint:U1000 // reserved
+field int
+}
+
+var (
+//nolint:U1000 // reserved
+unusedVar int
+)
+`))
+	assert.NoError(t, err)
+	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/p.go": string(src)})
+	assert.NoError(t, err)
+	t.Cleanup(cleanup)
+
+	a := unusedAnalyzer()
+	roots := []*analysis.Analyzer{a}
+	directives := nolint.New()
+	directives.AttenuateAnalyzers(roots)
+	validator := directives.Validator(roots, nolint.Validation{RequireExplanation: true})
+	analysistest.Run(t, dir, a, "p")
+	analysistest.Run(t, dir, validator, "p")
 }
 
 func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {

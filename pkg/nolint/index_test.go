@@ -37,6 +37,34 @@ func TestParseDirective(t *testing.T) {
 	}
 }
 
+func TestSpacedDirectiveInDocComments(t *testing.T) {
+	t.Parallel()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "test.go", `// nolint:SA5009, printf
+package p
+
+// nolint:U1000
+var x int
+
+// nolint:probe
+func f() {
+	// nolint:U1000
+	println(x)
+}
+
+var y int // nolint:U1000
+`, parser.ParseComments)
+	assert.NoError(t, err)
+	index := buildIndex([]*ast.File{file}, fset, false)
+	check.True(t, index.matches(file.End(), "SA5009"))
+	check.True(t, index.matches(file.End(), "printf"))
+	check.True(t, index.matches(file.Decls[0].Pos(), "U1000"))
+	check.False(t, index.matches(file.Decls[0].Pos(), "u1000"))
+	check.False(t, index.matches(file.Decls[1].Pos(), "probe"))
+	check.False(t, index.matches(file.Decls[1].(*ast.FuncDecl).Body.List[0].Pos(), "U1000"))
+	check.False(t, index.matches(file.Decls[2].Pos(), "U1000"))
+}
+
 func TestTrailingDirectiveOnBlockOpenerDoesNotAttachForward(t *testing.T) {
 	t.Parallel()
 	fset := token.NewFileSet()

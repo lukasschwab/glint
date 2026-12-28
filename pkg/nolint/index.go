@@ -70,9 +70,21 @@ func buildIndex(files []*ast.File, fset *token.FileSet, track bool) *directiveIn
 	for _, file := range files {
 		entry := fileDirectives{tokenFile: fset.File(file.Pos())}
 		var directives []matchedDirective
+		var docs map[*ast.CommentGroup]bool
 		for _, group := range file.Comments {
 			for _, comment := range group.List {
-				d, ok := parseDirective(comment.Text)
+				text := comment.Text
+				// gofmt treats //nolint:U1000 as prose in doc comments
+				// because the first character after the colon is uppercase.
+				if names, ok := strings.CutPrefix(text, "// nolint:"); ok && token.IsExported(strings.TrimSpace(names)) {
+					if docs == nil {
+						docs = docComments(file)
+					}
+					if docs[group] {
+						text = "//nolint:" + names
+					}
+				}
+				d, ok := parseDirective(text)
 				if !ok {
 					continue
 				}
@@ -105,6 +117,29 @@ func buildIndex(files []*ast.File, fset *token.FileSet, track bool) *directiveIn
 		index.files = append(index.files, entry)
 	}
 	return index
+}
+
+func docComments(file *ast.File) map[*ast.CommentGroup]bool {
+	docs := make(map[*ast.CommentGroup]bool)
+	for node := range ast.Preorder(file) {
+		switch n := node.(type) {
+		case *ast.File:
+			docs[n.Doc] = true
+		case *ast.FuncDecl:
+			docs[n.Doc] = true
+		case *ast.GenDecl:
+			docs[n.Doc] = true
+		case *ast.ImportSpec:
+			docs[n.Doc] = true
+		case *ast.ValueSpec:
+			docs[n.Doc] = true
+		case *ast.TypeSpec:
+			docs[n.Doc] = true
+		case *ast.Field:
+			docs[n.Doc] = true
+		}
+	}
+	return docs
 }
 
 func (index directiveIndex) matches(pos token.Pos, analyzer string) bool {
