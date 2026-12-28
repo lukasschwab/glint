@@ -23,7 +23,7 @@ reusable binaries from that submodule as necessary. Examples:
 If you work with coding agents, I'd recommend using them to assess the
 migration. Agents are also useful for creating and tuning custom lint rules.
 
-<details><summary>Ask your coding agent if <code>glint</code> is right for your project...</summary>
+<details><summary>:clipboard: Ask your coding agent if <code>glint</code> is right for your project...</summary>
 
 ```markdown
 Migrate the linter config in this Go project to github.com/lukasschwab/glint and
