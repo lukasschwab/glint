@@ -32,7 +32,7 @@ x = x
 //line source.go:7
 x = x //nolint:assign // want "unused nolint directive for assign"
 //line other.tmpl:10
-x = x //nolint:assign
+x = x //nolint:assign // want "unused nolint directive for assign"
 }
 `,
 	})
@@ -49,8 +49,12 @@ x = x //nolint:assign
 	results := analysistest.Run(t, dir, validator, "p")
 	for _, dep := range results[0].Action.Deps {
 		if dep.Analyzer == &a {
-			if len(dep.Diagnostics) != 1 || dep.Package.Fset.Position(dep.Diagnostics[0].Pos).Line != 7 {
-				t.Errorf("expected only the assignment mapped to source.go:7, got %v", dep.Diagnostics)
+			var lines []int
+			for _, d := range dep.Diagnostics {
+				lines = append(lines, dep.Package.Fset.Position(d.Pos).Line)
+			}
+			if !slices.Equal(lines, []int{7, 10}) {
+				t.Errorf("assign findings on lines %v, want source.go:7 and other.tmpl:10", lines)
 			}
 			return
 		}

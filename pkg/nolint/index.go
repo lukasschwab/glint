@@ -114,9 +114,6 @@ func (index directiveIndex) matches(pos token.Pos, analyzer string) bool {
 	// Resolve the finding, not the directives: a comment in generated code
 	// must not become a suppression in the source named by //line.
 	location := index.fset.Position(pos)
-	if !strings.HasSuffix(location.Filename, ".go") {
-		location = index.fset.PositionFor(pos, false)
-	}
 	for _, entry := range index.files {
 		file := entry.tokenFile
 		line := location.Line
