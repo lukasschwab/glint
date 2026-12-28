@@ -16,6 +16,7 @@ type vetxFact struct{}
 func (*vetxFact) AFact() {}
 
 func TestAnalyzersPreservesProducersAndFlags(t *testing.T) {
+	t.Parallel()
 	prereq := &analysis.Analyzer{Name: "prereq", Doc: "prerequisite", Run: func(*analysis.Pass) (any, error) { return nil, nil }}
 	producer := &analysis.Analyzer{
 		Name:      "producer",

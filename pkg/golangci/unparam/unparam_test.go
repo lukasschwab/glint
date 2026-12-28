@@ -1,7 +1,6 @@
 package unparam
 
 import (
-
 	"testing"
 
 	"github.com/peterldowns/testy/assert"
@@ -9,6 +8,7 @@ import (
 )
 
 func TestNew(t *testing.T) {
+	t.Parallel()
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
 		"unparam/unparam.go": `package unparam
 

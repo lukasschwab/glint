@@ -12,6 +12,7 @@ import (
 var fixture string
 
 func TestNew(t *testing.T) {
+	t.Parallel()
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"gochecknoinits/gochecknoinits.go": fixture})
 	assert.NoError(t, err)
 	t.Cleanup(cleanup)

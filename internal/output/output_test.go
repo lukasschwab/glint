@@ -8,6 +8,7 @@ import (
 )
 
 func TestMergeAndFormatJSON(t *testing.T) {
+	t.Parallel()
 	data := []byte(`{"p":{"b":[],"a":{"error":"obsolete"}}}
 		{"p":{"a":[]}}`)
 	got, err := MergeAndFormatJSON(data)
@@ -23,6 +24,7 @@ func TestMergeAndFormatJSON(t *testing.T) {
 }
 
 func TestPrintTextOutput(t *testing.T) {
+	t.Parallel()
 	data := []byte(`{"q":{"a":{"error":"failed"}}}
 		{"p":{"b":[{"posn":"a.go:1","message":"last"}],"a":[
 			{"posn":"a.go:2","message":"third"},
