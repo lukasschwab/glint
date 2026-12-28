@@ -64,6 +64,10 @@ func ExcludeLegacy(checks []*analysis.Analyzer) {
 // os.Remove, and os.Setenv. Native errcheck reports only "unchecked error",
 // so this preset inspects the call site to recover the name. Matching may
 // differ from golangci-lint's formatted messages.
+//
+// Performance: this preset searches the syntax tree once per native errcheck
+// finding. In a large block with many unchecked calls, the total cost can
+// grow quadratically with the number of statements.
 func ExcludeStdErrorHandling(checks []*analysis.Analyzer) {
 	for _, a := range checks {
 		if a.Name == "errcheck" {
