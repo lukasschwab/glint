@@ -382,3 +382,55 @@ func exitCode(t *testing.T, err error) int {
 	}
 	return exitError.ExitCode()
 }
+
+//go:embed testdata/contextprobe/main.go
+var contextProbeSource string
+
+func TestContextcheckConsumedDirective(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("builds and runs an integration-test vettool")
+	}
+	binary := buildProbe(t, "contextprobe", contextProbeSource)
+	module := t.TempDir()
+	writeTestFile(t, filepath.Join(module, "go.mod"), "module example.com/org/demo\n\ngo 1.26.0\n")
+	for _, pkg := range []string{"worker", "caller"} {
+		assert.NoError(t, os.Mkdir(filepath.Join(module, pkg), 0o755))
+	}
+	writeTestFile(t, filepath.Join(module, "caller", "caller.go"), `package caller
+import (
+	"context"
+	"example.com/org/demo/worker"
+)
+func Call(ctx context.Context) {
+	_, cancel := context.WithCancel(ctx)
+	defer cancel()
+	worker.Detached()
+}
+`)
+	worker := filepath.Join(module, "worker", "worker.go")
+	const directive = "//nolint:contextcheck // intentionally independent"
+	const source = `package worker
+import "context"
+` + directive + `
+func Detached() { consume(context.TODO()) }
+func consume(ctx context.Context) { _ = ctx.Err() }
+`
+	writeTestFile(t, worker, source)
+	output, err := executeProbe(binary, module, nil, "./worker", "./caller")
+	assertCommandSucceeded(t, err, output)
+	assert.Equal(t, "", output)
+
+	writeTestFile(t, worker, strings.Replace(source, directive, "", 1))
+	output = runProbe(t, binary, module, nil, "./worker", "./caller")
+	assertContains(t, "Function `Detached` should pass the context parameter", output)
+
+	writeTestFile(t, worker, strings.Replace(source, directive, "//nolint:contextcheck,printf", 1)+`
+//nolint:contextcheck
+func withContext(ctx context.Context) { _ = ctx.Err() }
+`)
+	output = runProbe(t, binary, module, nil, "./worker")
+	assertContains(t, "unused nolint directive for printf", output)
+	assertContains(t, "unused nolint directive for contextcheck", output)
+	check.Equal(t, 2, strings.Count(output, "unused nolint directive"))
+}
