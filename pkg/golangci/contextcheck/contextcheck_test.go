@@ -10,6 +10,7 @@ import (
 )
 
 func TestNewMatchesGolangCIPrerequisites(t *testing.T) {
+	t.Parallel()
 	analyzer := New("github.com/example/project")
 	var requires []string
 	for _, required := range analyzer.Requires {

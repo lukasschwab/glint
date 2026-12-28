@@ -36,11 +36,13 @@ func runWrapped(t *testing.T, a *analysis.Analyzer) {
 }
 
 func TestAnalyzer(t *testing.T) {
+	t.Parallel()
 	a := *nilinterface.Analyzer
 	runWrapped(t, &a)
 }
 
 func TestAnalyzerUsingInspector(t *testing.T) {
+	t.Parallel()
 	analyzer := &analysis.Analyzer{
 		Name:     "inspectprobe",
 		Doc:      "reports main calls through a required inspector",

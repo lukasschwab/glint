@@ -54,6 +54,7 @@ func TestHasVetCacheBug(t *testing.T) {
 		{"", false},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
+			t.Parallel()
 			assert.Equal(t, tc.affected, hasVetCacheBug(tc.version))
 		})
 	}

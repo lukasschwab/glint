@@ -1,7 +1,6 @@
 package golangci
 
 import (
-
 	"fmt"
 	"testing"
 
@@ -13,6 +12,7 @@ import (
 )
 
 func TestUnused(t *testing.T) {
+	t.Parallel()
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
 		"U1000/other.go": `package sample
 
@@ -38,8 +38,11 @@ func Exported[T any]() { used() }
 }
 
 func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
+	// DefaultAnalyzers replaces the shared Staticcheck config analyzer's Run function.
+	analyzers := DefaultAnalyzers()
+	t.Parallel()
 	var names []string
-	for _, analyzer := range DefaultAnalyzers() {
+	for _, analyzer := range analyzers {
 		check.NotIn(t, analyzer.Name, names)
 		names = append(names, analyzer.Name)
 	}
@@ -67,6 +70,9 @@ func TestDefaultAnalyzersCoverGolangCIDefaultFamilies(t *testing.T) {
 // A config outside the analyzed package must not change diagnostics or introduce
 // inputs invisible to Go's analysis cache.
 func TestStaticcheckIgnoresConfigFiles(t *testing.T) {
+	// DefaultAnalyzers replaces the shared Staticcheck config analyzer's Run function.
+	DefaultAnalyzers()
+	t.Parallel()
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
 		"staticcheck.conf": `dot_import_whitelist = ["fmt"]`,
 		"example/example.go": `package example
@@ -77,6 +83,5 @@ func Hello() { Println("hello") }
 	assert.NoError(t, err)
 	t.Cleanup(cleanup)
 
-	DefaultAnalyzers()
 	analysistest.Run(t, dir, st1001.Analyzer, "example")
 }

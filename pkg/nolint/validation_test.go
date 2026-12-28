@@ -63,6 +63,7 @@ x = x //nolint:assign // want "unused nolint directive for assign"
 }
 
 func TestLintUsageAndPolicy(t *testing.T) {
+	t.Parallel()
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{
 		"p/p.go": `package p
 func f(x int) {
@@ -131,6 +132,7 @@ func f(x, y int) {
 }
 
 func TestLintAllowUnused(t *testing.T) {
+	t.Parallel()
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/p.go": `package p
 var _ = 1 /* want "requires an explanation" */ //nolint:assign
 var _ = 2 //nolint:assign // intentional

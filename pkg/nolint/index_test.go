@@ -15,6 +15,7 @@ import (
 )
 
 func TestParseDirective(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		comment  string
 		analyzer string
@@ -37,6 +38,7 @@ func TestParseDirective(t *testing.T) {
 }
 
 func TestTrailingDirectiveOnBlockOpenerDoesNotAttachForward(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	commentColumn := len("\tfor { ") + 1
 	source := "package p\nfunc f() {\n\tfor { //nolint:probe\n" +
@@ -56,6 +58,7 @@ func TestTrailingDirectiveOnBlockOpenerDoesNotAttachForward(t *testing.T) {
 }
 
 func TestFileScopeIncludesTrailingComments(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "test.go", "//nolint:probe\npackage p\nvar Value = 1\n// trailing comment\n", parser.ParseComments)
 	assert.NoError(t, err)
@@ -65,6 +68,7 @@ func TestFileScopeIncludesTrailingComments(t *testing.T) {
 }
 
 func TestWrapRestoresReporterAndDoesNotSuppressInvalidPosition(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "test.go", "//nolint:probe\npackage p\nvar Value = 1\n", parser.ParseComments)
 	assert.NoError(t, err)
@@ -94,6 +98,7 @@ func TestWrapRestoresReporterAndDoesNotSuppressInvalidPosition(t *testing.T) {
 }
 
 func TestWrapFiltersSuggestedFixesWithTheirDiagnostics(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "test.go", "package p\nvar suppressed = 1 //nolint:probe\nvar unsuppressed = 2\n", parser.ParseComments)
 	assert.NoError(t, err)
@@ -141,6 +146,7 @@ func TestWrapFiltersSuggestedFixesWithTheirDiagnostics(t *testing.T) {
 }
 
 func TestSharedIndex(t *testing.T) {
+	t.Parallel()
 	dir, cleanup, err := analysistest.WriteFiles(map[string]string{"p/a.go": "package p\nvar x int //nolint:a,b"})
 	assert.NoError(t, err)
 	t.Cleanup(cleanup)
@@ -163,6 +169,7 @@ func TestSharedIndex(t *testing.T) {
 }
 
 func TestLintDirectiveParsing(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		text        string
 		names       []string
@@ -187,6 +194,7 @@ func TestLintDirectiveParsing(t *testing.T) {
 		{"// nolint directives are useful", nil, "", false, false},
 	} {
 		t.Run(tc.text, func(t *testing.T) {
+			t.Parallel()
 			d, ok := parseDirective(tc.text)
 			check.Equal(t, tc.candidate, ok)
 			if !check.True(t, slices.Equal(tc.names, d.names)) {

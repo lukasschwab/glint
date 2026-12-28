@@ -12,6 +12,7 @@ import (
 var fixture string
 
 func TestNew(t *testing.T) {
+	t.Parallel()
 	analyzer, err := New([]string{`p: '^fmt\.Println$'
 msg: use structured logging`})
 	assert.NoError(t, err)

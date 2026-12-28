@@ -26,6 +26,7 @@ import (
 var cacheProbeSource string
 
 func TestCachedBackendCorrectness(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("builds and runs an integration-test vettool")
 	}
@@ -40,6 +41,7 @@ func TestCachedBackendCorrectness(t *testing.T) {
 	assertCommandSucceeded(t, err, string(output))
 
 	t.Run("cold and warm diagnostics with dependency facts", func(t *testing.T) {
+		t.Parallel()
 		module := newProbeModule(t, filepath.Join(t.TempDir(), "target"), true)
 		cache := t.TempDir()
 		trace := t.TempDir()
@@ -64,6 +66,7 @@ func TestCachedBackendCorrectness(t *testing.T) {
 	})
 
 	t.Run("applying fixes is scoped to each worktree", func(t *testing.T) {
+		t.Parallel()
 		base := t.TempDir()
 		first := newProbeModule(t, filepath.Join(base, "first"), false)
 		second := newProbeModule(t, filepath.Join(base, "second"), false)
@@ -156,6 +159,7 @@ func isDiagnosticExit(err error) bool {
 }
 
 func TestCancellationTerminatesSubprocessTree(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("builds and runs an integration-test vettool")
 	}
@@ -167,8 +171,7 @@ func TestCancellationTerminatesSubprocessTree(t *testing.T) {
 	cache := t.TempDir()
 	module := newCancelModule(t)
 
-	// Reuse one module and cache across repeated launch/cancel cycles, as an
-	// editor session would.
+	// Keep these cycles serial: they reuse one module and cache like an editor session.
 	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
 		for cycle := range 3 {
 			t.Run(fmt.Sprintf("%s/cycle%d", sig, cycle), func(t *testing.T) {
@@ -181,6 +184,7 @@ func TestCancellationTerminatesSubprocessTree(t *testing.T) {
 }
 
 func TestRunsAfterCancellationStillReport(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("builds and runs an integration-test vettool")
 	}
