@@ -237,18 +237,19 @@ func runUserCommand(args []string) int {
 	}
 
 	output := stdout.Bytes()
+	var status int
 	if !structuredOutput {
 		if len(output) > 0 {
 			_, _ = os.Stdout.Write(output)
 		}
 	} else if options.json {
 		if len(output) > 0 {
-			formatted, err := outputfmt.MergeAndFormatJSON(output)
+			diagnostics, analysisErrors, err := outputfmt.PrintJSONOutput(os.Stdout, output)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "glint: parse analyzer JSON: %v\n", err)
+				fmt.Fprintf(os.Stderr, "glint: format analyzer JSON: %v\n", err)
 				return 1
 			}
-			_, _ = os.Stdout.Write(formatted)
+			status = lintExitCode(diagnostics, analysisErrors)
 		}
 	} else if len(output) > 0 {
 		sink := io.Writer(os.Stderr)
@@ -260,12 +261,7 @@ func runUserCommand(args []string) int {
 			fmt.Fprintf(os.Stderr, "glint: parse analyzer JSON: %v\n", err)
 			return 1
 		}
-		if analysisErrors > 0 {
-			return 1
-		}
-		if diagnostics > 0 && runErr == nil {
-			return 3
-		}
+		status = lintExitCode(diagnostics, analysisErrors)
 	}
 
 	if runErr != nil {
@@ -274,6 +270,16 @@ func runUserCommand(args []string) int {
 		}
 		fmt.Fprintf(os.Stderr, "glint: run go vet: %v\n", runErr)
 		return 1
+	}
+	return status
+}
+
+func lintExitCode(diagnostics, analysisErrors int) int {
+	if analysisErrors > 0 {
+		return 1
+	}
+	if diagnostics > 0 {
+		return 3
 	}
 	return 0
 }

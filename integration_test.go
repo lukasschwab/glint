@@ -86,6 +86,45 @@ func TestCachedBackendCorrectness(t *testing.T) {
 	})
 }
 
+func TestOutputExitStatus(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("builds and runs an integration-test vettool")
+	}
+
+	binary := buildProbe(t, "cacheprobe", cacheProbeSource)
+	module := newProbeModule(t, t.TempDir(), false)
+	for _, pkg := range []string{"clean", "failure"} {
+		dir := filepath.Join(module, pkg)
+		assert.NoError(t, os.Mkdir(dir, 0o755))
+		writeTestFile(t, filepath.Join(dir, pkg+".go"), "package "+pkg+"\n")
+	}
+	env := []string{"GOCACHE=" + t.TempDir()}
+	for _, tc := range []struct {
+		name     string
+		patterns []string
+		status   int
+		message  string
+	}{
+		{"clean", []string{"./clean"}, 0, ""},
+		{"diagnostic", []string{"./dep"}, 3, "cache probe for example.com/target/dep"},
+		{"analyzer error", []string{"./failure"}, 1, "cache probe failed"},
+		{"mixed", []string{"./dep", "./failure"}, 1, "cache probe failed"},
+		{"backend error", []string{"./dep", "./missing"}, 1, "missing"},
+	} {
+		for _, flag := range []string{"-json=false", "-json"} {
+			t.Run(tc.name+"/"+flag, func(t *testing.T) {
+				args := append([]string{flag}, tc.patterns...)
+				output, err := executeProbe(binary, module, env, args...)
+				if tc.message != "" {
+					assertContains(t, tc.message, output)
+				}
+				assert.Equal(t, tc.status, exitCode(t, err))
+			})
+		}
+	}
+}
+
 func assertContains(t *testing.T, want, got string) {
 	t.Helper()
 	if !check.True(t, strings.Contains(got, want)) {

@@ -82,6 +82,13 @@ and lint steps. This repository uses
 [`cloudx-io/setup-go`](https://github.com/cloudx-io/setup-go) to keep its test
 and lint caches separate.
 
+### Check lint results in CI
+
+For lint runs without `-fix` or `-diff`, text and `-json` use the same exit
+codes: `0` for a clean run, `3` for diagnostics, and `1` for analyzer errors
+even if there are also diagnostics. If `go vet` fails, `glint` returns its
+exit code.
+
 ### Auto-fix with `-fix`
 
 `glint` can apply analyzer-produced autofixes.

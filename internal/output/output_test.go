@@ -7,20 +7,28 @@ import (
 	"github.com/peterldowns/testy/assert"
 )
 
-func TestMergeAndFormatJSON(t *testing.T) {
+func TestPrintJSONOutput(t *testing.T) {
 	t.Parallel()
 	data := []byte(`{"p":{"b":[],"a":{"error":"obsolete"}}}
-		{"p":{"a":[]}}`)
-	got, err := MergeAndFormatJSON(data)
+		{"p":{"a":[{"message":"finding","suggested_fixes":[]}]}}`)
+	var out strings.Builder
+	diagnostics, failures, err := PrintJSONOutput(&out, data)
 	assert.NoError(t, err)
+	assert.Equal(t, 1, diagnostics)
+	assert.Equal(t, 0, failures)
 	const want = `{
 	"p": {
-		"a": [],
+		"a": [
+			{
+				"message": "finding",
+				"suggested_fixes": []
+			}
+		],
 		"b": []
 	}
 }
 `
-	assert.Equal(t, want, string(got))
+	assert.Equal(t, want, out.String())
 }
 
 func TestPrintTextOutput(t *testing.T) {
