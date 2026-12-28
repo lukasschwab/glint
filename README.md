@@ -5,7 +5,7 @@ agent-friendly.* To use it, add a small Go submodule that compiles the
 analyzers you want into a standalone binary. [Read the announcement and
 benchmarks.](https://lukasschwab.me/glint/)
 
-Configure analyzers in Go instead of YAML, and bring any analyzer you want.
+Configure analyzers in Go instead of YAML! Bring any analyzer you want!
 
 ## Getting started
 
