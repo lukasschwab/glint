@@ -36,6 +36,6 @@ func TestPrintTextOutput(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 4, diagnostics)
 	assert.Equal(t, 1, failures)
-	const want = "a.go:1: first\nb.go:3: \tsee here\na.go:1: second\na.go:2: third\na.go:1: last\nq: a: failed\n"
+	const want = "a.go:1: first (a)\nb.go:3: \tsee here\na.go:1: second (a)\na.go:2: third (a)\na.go:1: last (b)\nq: a: failed\n"
 	assert.Equal(t, want, out.String())
 }

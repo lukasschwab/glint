@@ -92,7 +92,7 @@ func PrintTextOutput(writer io.Writer, data []byte) (diagnostics, analysisErrors
 				return findings[i].Message < findings[j].Message
 			})
 			for _, finding := range findings {
-				_, _ = fmt.Fprintf(writer, "%s: %s\n", finding.Posn, finding.Message)
+				_, _ = fmt.Fprintf(writer, "%s: %s (%s)\n", finding.Posn, finding.Message, analyzer)
 				for _, related := range finding.Related {
 					_, _ = fmt.Fprintf(writer, "%s: \t%s\n", related.Posn, related.Message)
 				}
